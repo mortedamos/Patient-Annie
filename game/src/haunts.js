@@ -57,11 +57,11 @@ export class Haunts {
       if (S.pos.z > -26.5 || S.pos.z < -31) return;
       if (S.pos.z < -29.0) return this.leave(S, sound, pool, 'unseen');
       this.v.copy(SLOT); this.v.y += 1.3; h.seen = this.aim(this.v.clone(), camera, fwd) > 0.95 && S.level > 0.6 && !S.dip ? h.seen + dt : 0;
-      if (h.seen > 0.12) { h.state = 'blink'; h.t = 0; S.dip = { t: 0, steps: [[0, S.level], [0.09, 0.02], [0.24, 0.02], [0.30, 1], [0.52, 1], [0.60, 0.02], [1.0, 0.02], [1.5, 1]], deep: true }; S.glitch = Math.max(S.glitch, 0.35); f.position.copy(SLOT); this.tone(0.20, 6); }
+      if (h.seen > 0.12) { h.state = 'blink'; h.t = 0; S.dip = { t: 0, steps: [[0, S.level], [0.09, 0.02], [0.24, 0.02], [0.27, 1], [0.33, 1], [0.37, 0.02], [0.85, 0.02], [1.35, 1]], deep: true }; S.glitch = Math.max(S.glitch, 0.35); f.position.copy(SLOT); this.tone(0.20, 6); }
       return;
     }
-    h.t += dt; this.face(S); this.show(h.t > 0.12 && h.t < 0.62); this.eye.emissiveIntensity = 2.4 * S.level;
-    if (h.t > 0.62) this.leave(S, sound, pool, 'seen');
+    h.t += dt; this.face(S); this.show(h.t > 0.12 && h.t < 0.38); this.eye.emissiveIntensity = 2.4 * S.level;
+    if (h.t > 0.38) this.leave(S, sound, pool, 'seen');
   }
   leave(S, sound, pool, how) { this.slot.state = 'done'; this.show(false); this.note('slot ' + how, S); for (let i = 0; i < 3; i++) this.queue.push({ at: S.time + 0.15 + i * 0.75, kind: 'deep', g: 0.8 - i * 0.18, p: new THREE.Vector3(SLOT.x + 0.35 * i, -0.35, SLOT.z - 0.8 * i) }); }
 
