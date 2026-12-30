@@ -1,0 +1,11 @@
+// Writes src/build.js: the build number (the number of the commit about to be made) and the date, shown small at the bottom right of the title screen.
+//   node tools/update-build.mjs        (run it just before each commit)
+import { execSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+const here = dirname(fileURLToPath(import.meta.url));
+let n = 1; try { n = parseInt(execSync('git rev-list --count HEAD', { cwd: here, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(), 10) + 1; } catch { /* no commits yet */ }
+const d = new Date(), p = (v) => String(v).padStart(2, '0'), when = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+writeFileSync(join(here, '..', 'src', 'build.js'), `// (written by tools/update-build.mjs before each commit - do not edit)\nexport const BUILD = { n: ${n}, when: '${when}' };\n`);
+console.log(`build ${n}  ${when}`);

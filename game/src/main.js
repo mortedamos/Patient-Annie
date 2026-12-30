@@ -16,6 +16,9 @@ import { Touch, isTouch, settle } from './touch.js';
 import { Phone } from './phone.js';
 import { Title } from './title.js';
 import { Seals } from './seal.js';
+import { BUILD } from './build.js';
+
+document.getElementById('build').textContent = `Build ${BUILD.n}  ${BUILD.when}`;
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view'), menu = $('menu'), hud = $('hud'), rec = $('rec'), label = $('reclabel'), quality = $('quality');

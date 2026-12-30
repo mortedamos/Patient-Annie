@@ -4,7 +4,9 @@ A found-footage horror game that runs in the browser. You came to film an abando
 
 Contains flickering light and darkness. Headphones recommended.
 
-## Play it on your computer
+**[Play it in your browser](https://mortedamos.github.io/Patient-Annie/)** (about 45 MB, on a computer or a phone)
+
+## Run it yourself
 
 You need [Node.js](https://nodejs.org).
 
@@ -33,6 +35,12 @@ Then open the address it prints. To make a finished copy in `game/dist`, run `np
 - `MUSIC_PROMPTS.md`: the prompt for the title music
 - `mine_map.png`: a map of the mine. **It gives everything away**
 
+## Updating the game
+
+Run `node game/tools/update-build.mjs` before each commit: it writes the build number and date shown on the title screen. `sh game/tools/deploy-pages.sh` then builds the game and replaces the public copy.
+
 ## Credits
 
 Sounds, photos, models and textures by other people are listed, with their licences, in [game/audio-source/CREDITS.md](game/audio-source/CREDITS.md) and [blender/textures/SOURCES.txt](blender/textures/SOURCES.txt).
+
+© 2026 ArxNWorks. See [LICENSE](LICENSE), which covers only what was made for this game.

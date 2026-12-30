@@ -36,6 +36,10 @@ label{color:#a39e90}select{font:inherit;color:#e9e6dc;background:#141311;border:
 
 #white { position: fixed; inset: 0; background: #e9f0f4; opacity: 0; pointer-events: none; }
 
+/* whose it is, bottom left; which build, bottom right. In a small window they follow the rest instead */
+#foot { display: flex; justify-content: space-between; gap: 20px; font-size: 13px; color: #8d887b; } #build { white-space: pre; }
+@media (min-width: 701px) and (min-height: 640px) { #foot { position: absolute; left: 8vw; right: 8vw; bottom: 3vh; } }
+
 /* phones and tablets */
 .thumbs, #turn { display: none; }
 .touch .keys { display: none; } .touch .thumbs { display: flex; }
