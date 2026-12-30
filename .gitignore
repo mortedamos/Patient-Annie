@@ -1,0 +1,21 @@
+node_modules/
+dist/
+
+# reference pictures from the web, some of unknown origin: for private use only
+references/
+
+# the original track carries account details in its tags; the game's own copy is in game/public/assets/sound
+game/audio-source/title.mp3
+
+# Blender's working files and renders: large, and they store local folder names
+*.blend
+*.blend1
+blender/renders/
+blender/export/
+blender/map/grid.json
+
+# local editor settings
+.claude/
+
+# rebuilt when needed
+.unwrap_cache.npz

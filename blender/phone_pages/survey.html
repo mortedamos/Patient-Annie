@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><style>html,body{margin:0;width:1080px;height:1400px;overflow:hidden;background:#15100c}body{perspective:2200px}
+.desk{position:absolute;inset:-300px;background:url(wood.jpg) center/900px;filter:brightness(.50) saturate(.8);transform:rotate(88deg)}canvas{position:absolute;left:-46px;top:-70px;transform:rotateX(9deg) rotateY(-4deg) rotate(-2.2deg)}
+.lit{position:absolute;inset:0;background:radial-gradient(ellipse 80% 64% at 40% 40%,#fff0d024,#0000 50%,#000a 118%),linear-gradient(60deg,#0007,#0000 26%)}</style>
+<div class="desk"></div><canvas id="c" width="1232" height="1613"></canvas><div class="lit"></div><script src="common.js"></script><script>
+const c = document.getElementById('c'), g = c.getContext('2d'), im = new Image(); im.onload = () => {
+  g.drawImage(im, 0, 0, 1232, 1613); age(c, 1232, 1613, [0.93, 0.88, 0.76], [['x', 400], ['x', 830], ['y', 520], ['y', 1060]], 0.9);
+  g.globalCompositeOperation = 'multiply'; g.lineCap = 'round'; const cx = 180, cy = 684;
+  for (let n = 0; n < 5; n++) { const o = rr(-2, 2); for (let a = -0.6; a < 6.1 + (n % 2) * 0.5; a += 0.05) { g.strokeStyle = `rgba(176,30,22,${0.16 + 0.22 * vn(a * 9, n * 7)})`; g.lineWidth = 1.4 + 2 * vn(a * 3, n); const r = (q) => [cx + (70 + 3 * q + o) * Math.cos(q), cy + (54 - 2.2 * q + o) * Math.sin(q)]; g.beginPath(); g.moveTo(...r(a)); g.lineTo(...r(a + 0.06)); g.stroke(); } } }; // a red pencil, gone round twice
+im.src = 'survey_1889.jpg';
+</script>

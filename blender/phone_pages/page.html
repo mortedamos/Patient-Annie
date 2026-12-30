@@ -1,0 +1,48 @@
+<!doctype html><meta charset="utf-8"><style>html,body{margin:0;width:1080px;height:1400px;overflow:hidden;background:#1b130d}body{perspective:2600px}
+.desk{position:absolute;inset:-300px;background:url(wood.jpg) center/900px;filter:brightness(.52) saturate(.8);transform:rotate(4deg)}
+canvas{position:absolute;left:44px;top:34px;transform:rotateX(5deg) rotateY(-2.5deg) rotate(-1.3deg);box-shadow:14px 20px 38px #000c,2px 3px 5px #0009}
+.lit{position:absolute;inset:0;background:radial-gradient(ellipse 80% 70% at 62% 30%,#fff3d822,#0000 45%,#0009 115%),linear-gradient(118deg,#0006,#0000 26%)}</style>
+<div class="desk"></div><canvas id="c" width="992" height="1322"></canvas><div class="lit"></div><script src="common.js"></script><script>
+const T = `                                    Nov. 3, 1991
+Dear Carol,
+
+You asked me at Easter about the mine and I didnt
+give you much of an answer. Your mother never
+liked me talking about it at the table.
+
+I hired on at Patient Annie in April of 57, $2.10
+an hour, mostly mucking, and ~~~~~~~ driving the
+loader when Ed Sipes was too drunk to. It was a
+wet mine and cold but I have had worse jobs. That
+August they shot a round on the lower level and it
+opened into a natural cave, which nobody knew what
+to do about, and after that fellows started losing
+things. Gloves, a good lamp, somebodys lunch. We
+figured it was Ed. Walt Pruitt claimed he saw a
+lady back in there with long black hair and you
+can guess the kind of jokes he got for that.
+
+I was down to work the 12th of October but I had a
+tooth pulled and Walt took my shift. The rest was
+in the papers. I dont think they printed that the
+table in the dry was laid for four, plates and
+all, when those boys ate out of a pail same as
+everybody. I helped look for them. The last night
+I was the one on the rope and I heard Walt calling
+me, plain as day, and I told the foreman and he
+had them haul me up and that was the end of it.
+
+I was sore at that foreman for years. But you
+never met Walt, he had a terrible stammer, it took
+him three tries to say good morning. I think about
+that more than I would like.
+
+Come up for Thanksgiving if the pass is open. I
+have your mothers roaster if you want it.`.split('\n');
+const c = document.getElementById('c'), g = c.getContext('2d'), CW = 17.5, LH = 32.2; g.fillStyle = '#fff'; g.fillRect(0, 0, 992, 1322); g.font = 'bold 28.6px "Courier New"'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+const off = {}; T.forEach((l, j) => { const drift = rr(-1.2, 1.2); [...l].forEach((ch, i) => { if (ch === ' ') return; const o = off[ch] ??= [rr(-0.9, 0.9), rr(-1.6, 1.6), rr(-0.02, 0.02)]; const put = (s, a, dx = 0, dy = 0) => { g.save(); g.translate(68 + i * CW + o[0] + drift + dx + rr(-0.4, 0.4), 84 + j * LH + o[1] + dy + rr(-0.5, 0.5)); g.rotate(o[2]); g.globalAlpha = a; g.fillStyle = '#17171c'; g.fillText(s, 0, 0); g.restore(); };
+  if (ch === '~') { put('driveing'[i - l.indexOf('~')] ?? 'e', 0.7); put('x', 0.95); put('x', 0.6, 1.5, 1); return; } const a = rr(0.66, 0.98) * (0.80 + 0.25 * vn(i / 5, j * 3)); put(ch, a); if (R() < 0.05) put(ch, 0.25, 2.2, 1); if ('oea'.includes(ch) && R() < 0.3) { g.globalAlpha = 0.45; g.fillStyle = '#222'; g.beginPath(); g.arc(68 + i * CW + o[0] + drift, 84 + j * LH - 6 + o[1], 2.7, 0, 7); g.fill(); g.globalAlpha = 1; } }); });
+{ const im = g.getImageData(0, 0, 992, 1322), d = im.data; for (let i = 0; i < d.length; i += 4) { const n = H(i % 3968, i / 3968 | 0); if (d[i] < 200 && n > 0.86) d[i] = d[i + 1] = d[i + 2] = d[i] + 90; } g.putImageData(im, 0, 0); }
+age(c, 992, 1322, [0.90, 0.855, 0.745], [['y', 441], ['y', 884]]);
+g.globalCompositeOperation = 'multiply'; g.save(); g.translate(640, 1282); g.rotate(-0.07); g.font = '62px "Segoe Script"'; g.fillStyle = 'rgba(28,38,92,.80)'; g.fillText('Dad', 0, 0); g.restore(); for (let a = 0; a < 6.3; a += 0.012) { const k = Math.max(0, vn(a * 1.7 + 3, 4) - 0.22), w = 1.5 + 6 * vn(a * 4, 9); g.strokeStyle = `rgba(120,78,36,${0.42 * k})`; g.lineWidth = w; g.beginPath(); g.arc(872, 1216, 90 + 2.5 * vn(a * 3, 1), a, a + 0.016); g.stroke(); g.strokeStyle = `rgba(110,66,28,${0.5 * k})`; g.lineWidth = 1.2; g.beginPath(); g.arc(872, 1216, 94, a, a + 0.016); g.stroke(); } // somebody's coffee
+</script>
