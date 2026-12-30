@@ -36,6 +36,11 @@ label{color:#a39e90}select{font:inherit;color:#e9e6dc;background:#141311;border:
 
 #white { position: fixed; inset: 0; background: #e9f0f4; opacity: 0; pointer-events: none; }
 
+/* before the first Record: a still of the first tunnel (blender/scripts/title.py). Pausing shows the game itself */
+#menu.title { background: linear-gradient(90deg, rgba(0,0,0,.80), rgba(0,0,0,.52) 34%, rgba(0,0,0,0) 62%), linear-gradient(0deg, rgba(0,0,0,.72), rgba(0,0,0,0) 34%), url(/assets/title.webp) 74% 50% / cover no-repeat, #060504; }
+#menu.title .keys { max-width: 560px; }
+@media (max-width: 1000px), (max-height: 480px) { #menu.title { background: linear-gradient(90deg, rgba(0,0,0,.84), rgba(0,0,0,.66) 60%, rgba(0,0,0,.40)), url(/assets/title.webp) 74% 50% / cover no-repeat, #060504; } }
+
 /* whose it is, bottom left; which build, bottom right. In a small window they follow the rest instead */
 #foot { display: flex; justify-content: space-between; gap: 20px; font-size: 13px; color: #8d887b; } #build { white-space: pre; }
 @media (min-width: 701px) and (min-height: 640px) { #foot { position: absolute; left: 8vw; right: 8vw; bottom: 3vh; } }

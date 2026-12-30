@@ -228,7 +228,7 @@ const credits = $('credits'), roll = (on) => { credits.hidden = !on; menu.hidden
 $('copen').onclick = () => roll(true); $('cback').onclick = () => roll(false);
 credits.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); roll(false); } });
 const title = new Title($('music'), rec);
-function play() { title.end(); S.playing = true; menu.hidden = true; hud.hidden = false; sound.C.resume().then(() => { if (!S.begun) { S.begun = true; sound.aftermath(sun.hit.value); } }); if (touch) { touch.show(true); settle(); } else canvas.requestPointerLock?.()?.catch?.(() => {}); rec.blur(); }
+function play() { title.end(); S.playing = true; menu.hidden = true; menu.classList.remove('title'); hud.hidden = false; sound.C.resume().then(() => { if (!S.begun) { S.begun = true; sound.aftermath(sun.hit.value); } }); if (touch) { touch.show(true); settle(); } else canvas.requestPointerLock?.()?.catch?.(() => {}); rec.blur(); }
 function pause() { if (!S.playing) return; phone.close(true); S.playing = false; keys.clear(); touch?.show(false); menu.hidden = false; label.textContent = 'Resume'; sound?.C.suspend(); if (document.pointerLockElement) document.exitPointerLock(); rec.focus(); }
 rec.onclick = play;
 document.addEventListener('pointerlockchange', () => { const now = document.pointerLockElement === canvas; if (locked && !now && !phone.open) pause(); locked = now; });
