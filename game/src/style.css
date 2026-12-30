@@ -32,7 +32,7 @@ label{color:#a39e90}select{font:inherit;color:#e9e6dc;background:#141311;border:
 #again{align-self:flex-start;font:inherit;font-size:18px;color:inherit;background:none;border:2px solid #e9e6dc;padding:12px 22px;cursor:pointer;margin-top:12px}#again:hover{background:#e9e6dc;color:#000}
 @keyframes in{from{opacity:0}}
 #end #found{white-space:pre-line}#end.solved{gap:16px;overflow-y:auto;touch-action:pan-y}#end.solved #found{max-width:78ch}
-#end .credit{font-size:13px;color:#8d887b}#end .credit a{color:inherit}
+
 
 #white { position: fixed; inset: 0; background: #e9f0f4; opacity: 0; pointer-events: none; }
 
@@ -127,3 +127,13 @@ body:has(#phone:not([hidden])) #tcrouch { visibility: hidden; }
 #credits h3 { font-size: 16px; font-weight: 400; color: #e9e6dc; margin: 34px 0 10px; padding-bottom: 7px; border-bottom: 1px solid #3a372f; max-width: 760px; }
 #credits dl { display: block; max-width: 760px; } #credits dl div { display: grid; grid-template-columns: 210px 1fr; gap: 4px 20px; padding: 4px 0; } #credits dt { color: #a39e90; } #credits dd { color: #e9e6dc; } #credits a { color: inherit; text-decoration-color: #6f6a5d; text-underline-offset: 3px; } #credits a:hover { text-decoration-color: currentColor; }
 @media (max-width: 560px) { #credits dl div { grid-template-columns: 1fr; gap: 0; padding: 6px 0; } }
+
+/* which ending it was, and the ones still to find */
+#end { overflow-y: auto; touch-action: pan-y; } #end > * { flex-shrink: 0; }
+#end #which { color: #e9e6dc; font-size: 20px; } #end #tally { margin-top: 6px; max-width: none; }
+#slots { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, max-content); gap: 5px 30px; font-size: 15px; color: #7d786b; white-space: pre; }
+#slots .got { color: #b9b4a6; } #slots .now { color: #fff; text-decoration: underline; text-decoration-color: #e2231a; text-underline-offset: 5px; }
+#sofar { color: #a39e90; font-size: 14px; }
+@media (max-width: 900px) { #slots { grid-template-columns: repeat(2, max-content); } }
+@media (max-height: 480px) { #end { gap: 9px; } #slots { font-size: 13px; gap: 3px 24px; } #end #which { font-size: 17px; } }
+@media (max-width: 520px) { #slots { grid-template-columns: max-content; } }

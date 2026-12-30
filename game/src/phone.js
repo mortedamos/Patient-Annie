@@ -3,7 +3,7 @@ import { crack } from './crack.js';
 
 /** A phone somebody dropped two days ago, torch still on, at the end of a tunnel that goes nowhere. */
 export const SPOT = { x: -55.45, z: -48.75, turn: 0.75, way: 0.25 }; // the dead end past Random D; way: which way the stain runs from it
-const LIFE = 327, LAMP = 0.33, LOOK = 0.20; // the 5:27 it has left once you pick it up, and how much faster that goes with its light on, and with you looking at it (the two add up)
+const LIFE = 417, LAMP = 0.33, LOOK = 0.20; // the 6:57 it has left once you pick it up, and how much faster that goes with its light on, and with you looking at it (the two add up)
 const root = document.documentElement.classList, touching = () => root.contains('touch');
 const $ = (id) => document.getElementById(id), rnd = (a, b) => a + Math.random() * (b - a);
 

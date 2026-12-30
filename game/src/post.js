@@ -34,7 +34,7 @@ export class Camcorder {
             vec4 sc=shadowM*vec4(p,1.); sc.xyz/=sc.w; float sh=1.;
             if(sc.x>0.&&sc.x<1.&&sc.y>0.&&sc.y<1.&&sc.w>0.) sh=texture(tShadow,vec3(sc.xy,sc.z-.0006));
             sum+=T*den*dt*lc*tint*li*cone*sh/(d2+.8)*.045; 
-            if(p.z>.5){ vec3 ab=sunHit-sunTop; float st=dot(p-sunTop,ab)/dot(ab,ab), sd=length(p-sunTop-ab*st), r=mix(.10,.21,clamp(st,0.,1.)); float beam=st<1.05?exp(-sd*sd/(r*r))*(.55+.9*w):0.; float hz=clamp((p.y-1.)/12.,0.,1.); sum+=T*(density*1.2+den*.5)*dt*vec3(.80,.92,1.)*(beam*5.2+hz*hz*hz*.8); }
+            if(p.z>.5){ vec3 ab=sunHit-sunTop; float st=dot(p-sunTop,ab)/dot(ab,ab), sd=length(p-sunTop-ab*st), r=mix(.10,.21,clamp(st,0.,1.)); float beam=st<1.05?exp(-sd*sd/(r*r))*(.55+.9*w):0.; float hz=clamp((p.y-1.)/12.,0.,1.); sum+=T*(density*1.2+den*.5)*dt*vec3(.80,.92,1.)*(beam*5.2*smoothstep(.2,1.5,length(p-cam))+hz*hz*hz*.8); }
             T*=exp(-den*dt*.8);
           }
           gl_FragColor=vec4(sum,T);

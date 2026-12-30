@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { decode } from './audio.js';
+import { makeRope } from './rope.js';
 
 const { clamp, smoothstep, lerp } = THREE.MathUtils, rnd = (a, b) => a + Math.random() * (b - a);
 const TIME = 780, STAY = 90; // thirteen minutes after the fall someone looks in; they wait a minute and a half
@@ -11,10 +12,9 @@ export class Rescue {
   constructor(mine) {
     this.state = 'idle'; this.t = 0; this.next = 0; this.pace = rnd(6, 12); this.log = [];
     const at = (n) => mine.root.getObjectByName(n).getWorldPosition(new THREE.Vector3()); this.hit = at('SunHit'); this.top = new THREE.Vector3(0.16, TOP, 3.86); this.foot = new THREE.Vector3(-0.10, HANG, 3.52);
-    const hemp = new THREE.MeshStandardMaterial({ color: 0xa08a62, roughness: 0.95, emissive: 0x3a3a34, emissiveIntensity: 0.9 }), pts = []; const L = this.top.clone().sub(this.foot);
+    const hemp = new THREE.MeshStandardMaterial({ color: 0x8a7852, vertexColors: true, roughness: 0.95, emissive: 0x2a2822, emissiveIntensity: 0.5 }), pts = []; const L = this.top.clone().sub(this.foot);
     for (let i = 0; i <= 36; i++) { const k = i / 36; pts.push(new THREE.Vector3(L.x * k + 0.016 * Math.sin(i * 0.9), L.y * k, L.z * k + 0.016 * Math.cos(i * 1.3))); }
-    this.rope = new THREE.Group(); const loop = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.013, 7, 30).scale(0.8, 1.25, 1), hemp), knot = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 8).scale(1, 1.5, 1), hemp); loop.position.y = -0.21; knot.position.y = 0;
-    this.rope.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 220, 0.013, 7), hemp), loop, knot); this.rope.visible = false;
+    this.rope = new THREE.Group(); this.rope.add(new THREE.Mesh(makeRope(pts), hemp)); this.rope.visible = false;
     this.eyes = mine.eyes.clone(); this.eyeMat = mine.eyeMat.clone(); this.eyes.traverse((o) => { if (o.isMesh) o.material = this.eyeMat; }); this.eyeMat.emissiveIntensity = 3.2; this.eyes.visible = false; this.white = document.getElementById('white');
   }
   async load(sound, base) { this.hello = await Promise.all([0, 1, 2, 3, 4, 5].map((i) => decode(sound.C, `hello_${i}`))); }
@@ -34,7 +34,7 @@ export class Rescue {
     if (ending.saved) return this.climb(S, sound, ending);
     if (ending.running) return;
     // he will not cross into it, but he does not go away either
-    if (inside && !S.on) {
+    if (inside && !S.on && !this.watched) {
       this.pace -= dt; if (this.pace < 0) {
         this.pace = rnd(8, 19); const side = rnd(-0.5, 0.5), z0 = rnd(-1.6, -0.4), way = Math.random() < 0.5 ? 1 : -1; for (let i = 0; i < 3 + Math.random() * 4; i++) sound?.bare(new THREE.Vector3(side, 0.1, z0 + way * i * 0.35), 1.1, i * rnd(0.42, 0.6)); if (Math.random() < 0.4) sound?.rasp(new THREE.Vector3(side, 1.5, z0), 1.1);
         if (Math.random() < 0.45) { this.eyes.position.set(side, 1.62, z0 - 0.4); this.eyes.rotation.set(0, 0, 0); this.eyes.visible = true; this.blink = S.time + 0.28; }

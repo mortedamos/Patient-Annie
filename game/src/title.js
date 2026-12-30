@@ -1,4 +1,4 @@
-/** The title music. Browsers keep a page silent until it is clicked or a key is pressed, so it waits for that, plays under the menu, and sinks away when the tape starts. */
+/** The title music. Browsers keep a page silent until it is clicked or a key is pressed, so it waits for that, plays under the menu, and is gone when the tape starts. */
 const LEVEL = 0.5, REST = 5; // seconds of quiet before it comes round again
 
 export class Title {
@@ -21,11 +21,11 @@ export class Title {
     this.C ??= new (window.AudioContext || window.webkitAudioContext)(); this.C.resume(); // inside the click, or it stays silent
     await this.ready; if (!this.a || !this.on || this.over) return;
     if (!this.g) { this.g = this.C.createGain(); this.g.gain.value = 0; this.C.createMediaElementSource(this.a).connect(this.g).connect(this.C.destination); }
-    try { await this.a.play(); this.fade(LEVEL, 2.5); } catch { this.on = false; this.show(); }
+    try { await this.a.play(); if (this.over) this.a.pause(); else if (this.on) this.fade(LEVEL, 2.5); } catch { if (!this.over) { this.on = false; this.show(); } }
   }
-  /** The tape starts: let it sink, then let go of it. */
+  /** The tape starts: cut it, with just enough of a fade not to click, and let go of it for good. */
   end() {
-    if (this.over) return; this.over = true; this.b.hidden = true; clearTimeout(this.again); clearTimeout(this.stop); for (const k of ['pointerup', 'keydown']) removeEventListener(k, this.first, true); document.removeEventListener('visibilitychange', this.hide);
-    if (this.g) this.fade(0, 2.5); setTimeout(() => { this.a?.pause(); this.C?.close(); if (this.url) URL.revokeObjectURL(this.url); this.on = false; }, 2700);
+    if (this.over) return; this.over = true; this.on = false; this.b.hidden = true; clearTimeout(this.again); clearTimeout(this.stop); for (const k of ['pointerup', 'keydown']) removeEventListener(k, this.first, true); document.removeEventListener('visibilitychange', this.hide);
+    if (this.g) this.fade(0, 0.25); setTimeout(() => { this.a?.pause(); this.C?.close(); if (this.url) URL.revokeObjectURL(this.url); }, 300);
   }
 }

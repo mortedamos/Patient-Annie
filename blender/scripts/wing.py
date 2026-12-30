@@ -6,7 +6,7 @@ from mathutils.bvhtree import BVHTree
 import openvdb
 ROOT=sys.argv[sys.argv.index('--')+1]; T0=time.time()
 bpy.ops.wm.open_mainfile(filepath=f'{ROOT}/cavein.blend'); scn=bpy.context.scene; old=set(scn.objects); keep=[]
-for f,extra,fns in(('build.py',('perm','grad','jit','til','circ','rect'),None),('deep.py',(),('tube','smin')),('machine.py',('ANG',),('flat','fin','plate','lathe','bar','curve'))):
+for f,extra,fns in(('build.py',('perm','grad','jit','til','circ','rect'),None),('deep.py',(),('tube','smin')),('machine.py',('ANG',),('flat','fin','plate','lathe','bar','curve','bolt'))):
     for n in ast.parse(open(f'{ROOT}/scripts/{f}',encoding='utf8').read()).body:
         if (isinstance(n,ast.FunctionDef) and (fns is None or n.name in fns)) or (isinstance(n,ast.Assign) and ast.unparse(n.targets[0]) in extra) or (isinstance(n,ast.AugAssign) and ast.unparse(n.target)=='grad'): keep.append(ast.unparse(n))
 rng=np.random.default_rng(4); exec('\n'.join(keep)); random.seed(57)
@@ -495,6 +495,14 @@ def pick(x,y,dx,dy): # head down in the corner; damp has been at the handle
     o.append(sweep('PickHead',rect(.017,.021,.004),curve([(0,-.30,.098),(0,-.20,.044),(0,-.09,.016),(0,0,.008),(0,.09,.016),(0,.20,.044),(0,.285,.092)],5),RU,.35,.03,taper=lambda t:max(.16,1-(abs(2*t-1)**1.6)*.86),smooth=True)); o.append(sweep('PickHead',[(math.cos(a)*.036,math.sin(a)*.031) for a in np.linspace(0,6.283,13)[:-1]],[(0,0,-.026),(0,0,-.018),(0,0,.040),(0,0,.050)],RU,.35,.03,smooth=True))
     d=Vector((dx,dy,0)).normalized(); w=cast((x,y,.7),d); run=min(.55,((w-Vector((x,y,.7))).length if w else .4)-.03); R=Matrix.Rotation(math.asin(min(.7,run/.80)),4,Vector((0,0,1)).cross(d))@Matrix.Rotation(math.atan2(d.y,d.x),4,'Z')
     for q in o: q.matrix_world=Matrix.Translation((x,y,G(x,y)+.034))@R
+def ware(kind,v,at,turn): # enamelled tin from ware.py, set down so that its lowest point is on the boards
+    if not WARE:
+        n0=set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{ROOT}/props/ware.glb')
+        for o in set(bpy.data.objects)-n0:
+            if o.type=='MESH': o.data.transform(o.matrix_world); WARE[o.name.split('.')[0]]=o.data
+            bpy.data.objects.remove(o)
+    o=bpy.data.objects.new(kind,WARE[f'W{kind}_{v}']); scn.collection.objects.link(o); r=turn.to_matrix().to_4x4(); low=min((r@p.co).z for p in o.data.vertices); o.matrix_world=Matrix.Translation((at[0],at[1],at[2]-low))@r
+WARE={}
 def m_cabin():
     rubble(CL,16); drips(6,[(1.6,-.7)]); y0=-1.62 # pegs and coats down one side, a table down the other
     bar('PegBoard',(-1.95,y0,1.74),(1.75,y0,1.72),rect(.055,.014,.004),TI,.004,6)
@@ -509,7 +517,9 @@ def m_cabin():
         bar('Table',(x,ty-.30,.40),(x,ty+.30,.40),rect(.03,.02,.004),TI,.003,3)
     bar('Bench',(tx-.8,ty-.62,.43),(tx+.7,ty-.60,.43),rect(.12,.018,.004),TI,.004,5); [bar('Bench',(tx+q,ty-.61,G(tx+q,ty-.6)-.02),(tx+q,ty-.61,.42),rect(.10,.018,.004),TI,.002,3) for q in(-.62,.52)]
     for i,x in enumerate((-.72,-.25,.22,.62)): # four plates; at three the mug stands, at the last it lies on its side
-        sweep('Plate',circ(1,20),[(tx+x,ty-.12,tz+.020),(tx+x,ty-.12,tz+.024),(tx+x,ty-.12,tz+.036)],TIN,.3,taper=lambda t:.075+.035*t,smooth=True); m=sweep('Mug',circ(.038,14),[(0,0,0),(0,0,.085)],TIN,.3,smooth=True); m.matrix_world=Matrix.Translation((tx+x+.10,ty+.10,tz+.02+(.036 if i==3 else 0)))@Euler((0,math.pi/2 if i==3 else 0,.6)).to_matrix().to_4x4()
+        for k_ in(60,28): [random.random() for _ in range(k_+1)] # (keeps the dice falling as they did for everything after)
+        dx,dy,a_,b_=((.004,.010,.4,-.5),(-.012,-.014,2.3,2.2),(.010,.006,4.1,.9),(-.004,-.020,5.2,2.5))[i]
+        ware('Plate',i%2,(tx+x+dx,ty-.12+dy,tz+.021),Euler((0,0,a_))); ware('Mug',(i+1)%2,(tx+x+.105-dx,ty+.105+dy,tz+.021),Euler((0,0,b_)) if i<3 else (Matrix.Rotation(b_,3,'Z')@Matrix.Rotation(math.radians(93),3,'Y')@Matrix.Rotation(2.0,3,'Z')).to_euler())
     for r,z,zz in((.055,0,.06),(.022,.06,.075),(.040,.075,.13),(.046,.13,.17),(.026,.17,.215)): sweep('Lamp',circ(r,14),[(tx+.02,ty+.12,tz+.02+z),(tx+.02,ty+.12,tz+.02+zz)],RU,.4,smooth=True)
     for k in range(9): sweep('Tins',circ(.043,12),[(1.9+.10*(k%3)+random.uniform(-.01,.01),1.42,.06+.115*(k//3)),(1.9+.10*(k%3),1.42,.165+.115*(k//3))],RU if k%2 else TIN,.4,.02,smooth=True)
     bar('Shelf',(1.72,1.42,.03),(2.4,1.42,.03),rect(.12,.02,.004),TI,.003,3); stand(-2.9,0,(0,1),(1,0),mpost(1.85,.07))
@@ -564,7 +574,61 @@ def m_carts():
         for _ in range(n): x=bx_+random.gauss(0,.42); y=by_+random.gauss(0,.20); abs(y)>.62 and rock(x,y,random.uniform(.05,.17))
     rubble(CL,26,lambda q:abs(q.y)<.6); drips(8,[(.4,-.7)]); stand(2.3,0,(0,1),(-1,0),mpipe(1.8),kind='pipe',off=.5); stand(-2.4,0,(0,-1),(1,0),mpost(1.8,.08),off=.5)
 carve_rock(None,np.array([-57.6,34.,-.8]),np.array([11.9,83.6,3.3]),np.array([0.,0,0]),.17)
-block(10.85,43.62)
+for o in group(lambda:block(10.85,43.62)): bpy.data.objects.remove(o) # the rockfall that used to be here; still run, so that every room after it is dressed as before
+def door(X,Y):
+    """Iron, riveted, hung in a timber frame in a wall of packed stone, and rusted to it. It stopped a hand short of closing and has not moved since; mud has come up against both sides. You can see through, no more."""
+    HW,HT=.54,1.72; AJ=math.radians(12.5); LY=Y+.17; face=lambda x:LY+(X+HW-x)*math.sin(AJ)
+    # the wall it is set in, with the doorway left out
+    lo_=np.array([9.70,Y-.36,-.35]); h_=.036; dm=np.ceil((np.array([12.15,Y+.30,2.55])-lo_)/h_).astype(int); q=lo_+np.stack(np.meshgrid(*[np.arange(k) for k in dm],indexing='ij'),-1).reshape(-1,3)*h_
+    d=np.abs(q[:,1]-Y)-.17+.055*facets(q*np.array([3.2,1.2,4.6]))+.045*fbm(q*2.7+3,3)+.014*fbm(q*11.,2); hole=np.maximum(np.abs(q[:,0]-X+.025)-(HW+.155),q[:,2]-(HT+.17)); d=np.maximum(d,-hole)
+    d=np.maximum(d,np.max(np.abs(q-(lo_+(dm-1)*h_/2))-(dm-1)*h_/2+h_*1.5,axis=1)); g=openvdb.FloatGrid(background=1.); g.copyFromArray(d.reshape(tuple(dm)).astype(np.float32)); v,fc=g.convertToQuads(isovalue=0.); o=mesh('WBulk',np.asarray(v,float)*h_+lo_,np.asarray(fc)); md=o.modifiers.new('d','DECIMATE'); md.ratio=.35; me=bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); o.modifiers.clear(); o.data=me
+    bm=bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(me); bm.free(); boxuv(me,1.6); me.materials.append(M['rock']); me.polygons.foreach_set('use_smooth',np.ones(len(me.polygons),bool)); c=cos(me); k=(.50+.22*fbm(c*2.3+7,3))[:,None]; ca=me.color_attributes.new('Col','FLOAT_COLOR','POINT'); ca.data.foreach_set('color',np.hstack([np.array([[1.,.94,.86]])*k,np.ones((len(k),1))]).ravel().astype(np.float32)); me.color_attributes.active_color=ca
+    # the frame and the door, built with the hinges on the left and then turned over, so that the gap looks down the length of the chamber
+    seen=set(scn.objects)
+    J=[(-.075,-.19),(.075,-.19),(.085,-.18),(.085,.18),(.075,.19),(-.075,.19),(-.085,.18),(-.085,-.18)]
+    for s in(-1,1): x=X+s*(HW+.095)+(.05 if s>0 else 0); plate('WJamb',[(x-.085,-.2),(x+.085,-.2),(x+.085,HT+.05),(x-.085,HT+.04)],.40,1,Y,TI,.012)
+    plate('WLintel',[(X-HW-.27,HT+.03),(X+HW+.30,HT+.05),(X+HW+.29,HT+.22),(X-HW-.26,HT+.20)],.44,1,Y,TI,.014)
+    def leaf():
+        n,m=26,42; bm=bmesh.new(); sides=[]
+        for s in(-1,1):
+            u=np.stack(np.meshgrid(np.linspace(-HW,HW,n),np.linspace(-.05,HT,m),indexing='ij'),-1).reshape(-1,2); z=u[:,1]; p=np.column_stack([u[:,0],np.zeros(len(u)),z]); b=.012*fbm(p*2.3+4,3)+.004*fbm(p*9.,2)+.016*np.exp(-((u[:,0]+.1)/.25)**2-((z-.80)/.25)**2)+.007*(np.abs(u[:,0])<.03) # buckled, as if something had leaned on it
+            sides.append([bm.verts.new((a[0],s*.007+float(e),a[1])) for a,e in zip(u,b)])
+        for s,V_ in zip((-1,1),sides):
+            for i in range(n-1):
+                for j in range(m-1): w=[V_[i*m+j],V_[(i+1)*m+j],V_[(i+1)*m+j+1],V_[i*m+j+1]]; bm.faces.new(w if s<0 else w[::-1])
+        me_=bpy.data.meshes.new('WLeaf'); bm.to_mesh(me_); bm.free(); boxuv(me_,.8); me_.materials.append(RU); me_.polygons.foreach_set('use_smooth',np.ones(len(me_.polygons),bool)); scn.collection.objects.link(bpy.data.objects.new('WLeaf',me_))
+        for s in(-1,1): # -1 looks into the chain chamber's passage, +1 at the machines
+            y=s*.022; e=s*.032
+            for x in(-HW+.035,HW-.035): plate('WStile',[(x-.035,-.05),(x+.035,-.05),(x+.035,HT),(x-.035,HT)],.013,1,y)
+            for z in(.035,.60,1.16,HT-.035): plate('WRail',[(-HW,z-.035),(HW,z-.035),(HW,z+.035),(-HW,z+.035)],.013,1,y+s*.004)
+            for z in(.035,.60,1.16,HT-.035):
+                for x in np.linspace(-HW+.035,HW-.035,8): bolt((x+random.gauss(0,.003),e+s*.002,z+random.gauss(0,.003)),(0,s,0),.0125,.010)
+            for z in np.linspace(.16,1.58,11):
+                for x in(-HW+.035,HW-.035): bolt((x,e-s*.003,z),(0,s,0),.0125,.010)
+            sweep('WCrust',circ(.017,6),[(x,s*.012,z) for x,z in [(-HW,z) for z in np.linspace(0,HT,20)]+[(x,HT) for x in np.linspace(-HW+.05,HW-.05,12)]+[(HW,z) for z in np.linspace(HT,0,20)]],RU,.5,.55) # scale, thick along every edge
+            sweep('WPull',circ(.011,8),curve([(HW-.15,e,.80),(HW-.15,e+s*.055,.82),(HW-.15,e+s*.062,.91),(HW-.15,e+s*.055,1.0),(HW-.15,e,1.02)],5),RU,.4,.05,smooth=True)
+        plate('WBrace',[(-HW+.07,.64),(-HW+.15,.64),(HW-.07,1.12),(HW-.15,1.12)],.012,1,.022)
+        for z in(.40,1.38): # strap hinges on the machine side
+            plate('WStrap',[(-HW-.03,z-.038),(.10,z-.022),(.17,z),(.10,z+.022),(-HW-.03,z+.038)],.014,1,.042); sweep('WKnuckle',circ(.024,10),[(-HW-.035,.045,z-.07),(-HW-.035,.045,z+.07)],RU,.4,smooth=True)
+            for x in(-.36,-.18,.0): bolt((x,.049,z),(0,1,0),.013,.011)
+        sweep('WBolt',circ(.017,10),line((HW-.42,-.058,1.30),(HW-.05,-.060,1.297),5,.001),RU,.5,.06,smooth=True); sweep('WBoltK',circ(.010,7),[(HW-.24,-.06,1.30),(HW-.24,-.115,1.285)],RU,.4,smooth=True) # drawn back, and grown into its keepers
+        for x in(HW-.30,HW-.13,HW-.02): plate('WKeep',[(x-.022,1.262),(x+.022,1.262),(x+.022,1.338),(x-.022,1.338)],.05,1,-.052)
+    for z in(.43,1.41): plate('WLeafB',[(X-HW-.16,z-.05),(X-HW-.03,z-.05),(X-HW-.03,z+.05),(X-HW-.16,z+.05)],.014,1,Y+.206)
+    T_=Matrix.Translation((X-HW,LY,.03))@Matrix.Rotation(AJ,4,'Z')@Matrix.Rotation(math.radians(1.1),4,'Y')@Matrix.Translation((HW,0,0)) # swung a little towards the machines, and dropped on its hinges
+    for o in group(leaf): o.matrix_world=T_
+    bpy.context.view_layer.update()
+    for o in [o for o in scn.objects if o not in seen]: o.data=o.data.copy(); o.data.transform(Matrix.Translation((X,0,0))@Matrix.Scale(-1,4,(1,0,0))@Matrix.Translation((-X,0,0))@o.matrix_world); o.data.flip_normals(); o.matrix_world=Matrix.Identity(4)
+    # the mud, dried where it stopped: one bank of it, running under the door and out on both sides
+    nx,ny=84,78; xs=np.linspace(9.62,12.02,nx); ds=np.linspace(-1,1,ny); u,w=[a.ravel() for a in np.meshgrid(xs,ds,indexing='ij')]; aw=np.abs(w); k=np.clip((u-10.15)/1.45,0,1); rim=.44+.44*k*k*(3-2*k); p=np.column_stack([u*1.6,w*2.2,np.full(len(u),5.)])
+    H=lambda x:.44+.44*np.clip((x-10.15)/1.45,0,1)**2*(3-2*np.clip((x-10.15)/1.45,0,1)); e=np.where(w<0,1.02,.62)*(.88+.26*fbm(np.column_stack([u*1.9,np.sign(w)*4,np.full(len(u),3.)]),2)); z=rim*(1-aw)**1.2*(1+.30*np.sin(aw*6+u*2)*aw)+.075*fbm(p*1.3,3)+.034*fbm(p*3.4,3)+.010*fbm(p*11.,2)-.13*aw**4-.03
+    V_=np.column_stack([u,Y+.20+w*e,z]); F_=[(i*ny+j,(i+1)*ny+j,(i+1)*ny+j+1,i*ny+j+1) for i in range(nx-1) for j in range(ny-1)]; o=mesh('WDrift',V_,F_); me=o.data; boxuv(me,1.5); me.materials.append(PACK); me.polygons.foreach_set('use_smooth',np.ones(len(me.polygons),bool)); c=cos(me); q_=np.clip(.46+.30*fbm(c*3.4+9,3),.20,.75)[:,None]; ca=me.color_attributes.new('Col','FLOAT_COLOR','POINT'); ca.data.foreach_set('color',np.hstack([np.array([[1.,.86,.72]])*q_,np.ones((len(q_),1))]).ravel().astype(np.float32)); me.color_attributes.active_color=ca
+    for s in(-1,1):
+        for _ in range(6): # splashes of it dried on the iron above the bank
+            x=X+random.uniform(-.40,.46); z0=float(H(x))+abs(random.gauss(.03,.13)); r_=random.uniform(.045,.11); bm=bmesh.new(); bmesh.ops.create_icosphere(bm,subdivisions=4,radius=1); P_=np.array([a.co for a in bm.verts]); n_=perlin(P_*1.1+random.random()*30)+.35*perlin(P_*2.6+random.random()*30)
+            for a,j in zip(bm.verts,n_): a.co=Vector((x+a.co.x*r_*(1+.8*j),face(x)+s*.020+a.co.y*.020-s*a.co.x*r_*math.sin(AJ)*s,z0+a.co.z*r_*1.4*(1+.8*j)))
+            o=fin('WGob',bm,PACK,True,0,1.5); m_=o.data; m_.polygons.foreach_set('use_smooth',np.ones(len(m_.polygons),bool)); ca=m_.color_attributes.new('Col','FLOAT_COLOR','POINT'); ca.data.foreach_set('color',np.tile([.42,.36,.30,1],len(m_.vertices)).astype(np.float32)); m_.color_attributes.active_color=ca
+        for _ in range(7): rock(random.uniform(10.1,11.6),Y+s*random.uniform(.35,.80),random.uniform(.05,.13),random.uniform(.0,.10))
+_st=random.getstate(); door(10.85,43.52); random.setstate(_st)
 # the old passage's loose stones: none left where a wall has been opened, the rest set down on the new floor
 n_=[0,0]
 for o in [o for o in old if o.name in scn.objects and o.name.startswith('WRubble')]:

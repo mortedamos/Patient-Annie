@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Watcher } from './watcher.js';
 import { loadMine, WalkMap, sun } from './world.js';
 import { makeWater } from './water.js';
 import { Camcorder } from './post.js';
@@ -12,6 +13,7 @@ import { Hunt } from './hunt.js';
 import { Falls, Glints, inWing } from './workings.js';
 import { makeMotes, makeSift, makeBreath } from './air.js';
 import { Rescue } from './rescue.js';
+import { ENDINGS, found, reached, record } from './endings.js';
 import { Touch, isTouch, settle } from './touch.js';
 import { Phone } from './phone.js';
 import { Title } from './title.js';
@@ -55,7 +57,7 @@ scene.add(lamp, lamp.target, bounce, new THREE.AmbientLight(0x8794a8, 0.006));
 let pitRoom;
 const cam = new Camcorder(renderer, scene, camera, lamp);
 
-let sift = null, rescue, phone;
+let sift = null, rescue, phone, watcher;
 let mine, map, pools = [], chains, ending, haunts, falls, glints, seals, sound, dripMeshes = [];
 const hunt = new Hunt(), dread = new Dread(), ambience = new Ambience(), motes = makeMotes(sun), breath = makeBreath(); scene.add(motes, breath);
 const S = { playing: false, time: 0, rec: 0, yaw: 0, pitch: 0, vel: new THREE.Vector2(), pos: new THREE.Vector3(), eye: 1.62, stride: 0, on: true, level: 1, dip: null, nextDip: 7, breath: 0, exposure: 0.6, kick: 0, batt: 1, crouch: false, water: -99, glitch: 0, seen: false, eyesGone: false, chainA: 0, chainV: 0, wake: 0, lyaw: 0, lpitch: 0 };
@@ -92,8 +94,8 @@ function lampLevel(dt) {
   return S.on ? v : 0;
 }
 
-// The torch lasts seven minutes. It drains half as fast switched off, fades through the last fifth, and when it dies you are caught.
-const BATTERY = 420;
+// The torch lasts eight and a half minutes. It drains half as fast switched off, fades through the last fifth, and when it dies you are caught.
+const BATTERY = 510;
 function battery(dt) {
   if (ending.state === 'drained' && (S.safe || S.pale)) { ending.spare(S); S.on = !!S.pale; }
   if (ending.running) return;
@@ -101,6 +103,12 @@ function battery(dt) {
   S.batt = Math.max(0, S.batt - dt / BATTERY * (S.on ? 1 : 0.5)); if (S.batt === 0) { if (S.safe) { S.on = false; S.dip = null; } else ending.drain(S); }
 }
 
+// Put your eye to the gap in the rusted door and the torch goes where you look, and the camera opens up for what is beyond.
+const GAP = { x: 10.29, z: -43.80 };
+function peeking() {
+  const dx = GAP.x - S.pos.x, dz = GAP.z - S.pos.z, d = Math.hypot(dx, dz); if (d > 2.2 || d < 0.1) return 0;
+  return THREE.MathUtils.smoothstep(-(Math.sin(S.yaw) * dx + Math.cos(S.yaw) * dz) / d, 0.955, 0.988) * (1 - THREE.MathUtils.smoothstep(d, 1.4, 2.2));
+}
 const poolAt = (x, z) => pools.find((w) => w.contains(x, z));
 const fwd = new THREE.Vector3(), tmp = new THREE.Vector3(), side = new THREE.Vector3();
 function update(dt) {
@@ -141,14 +149,19 @@ function update(dt) {
   S.lyaw = damp(S.lyaw, S.yaw, 9, dt); S.lpitch = damp(S.lpitch, S.pitch, 9, dt);
   const ly = S.lyaw + N(t * 1.1, 21) * 0.02 + Math.sin(ph + 0.6) * 0.022 * go, lp = clamp(S.lpitch + S.kick * 1.3 - 0.03 + N(t * 1.0, 25) * 0.016 + Math.sin(ph * 2 + 0.5) * 0.014 * go, -1.5, 1.5);
   // keep the torch out of walls when squeezing past things
-  const reach = clamp(map.sample(map.dist, S.pos.x + side.x * 0.17, S.pos.z + side.z * 0.17) * 1.2, 0.02, 0.17);
-  lamp.position.copy(camera.position).addScaledVector(side, reach); lamp.position.y -= 0.17 * clamp(S.eye - 0.2, 0.3, 1);
+  const reach = clamp(map.sample(map.dist, S.pos.x + side.x * 0.17, S.pos.z + side.z * 0.17) * 1.2, 0.02, 0.17) * (1 - (S.peek = damp(S.peek ?? 0, peeking(), 5, dt)));
+  lamp.position.copy(camera.position).addScaledVector(side, reach); lamp.position.y -= 0.17 * (1 - 0.8 * S.peek) * clamp(S.eye - 0.2, 0.3, 1);
   fwd.set(-Math.sin(ly) * Math.cos(lp), Math.sin(lp), -Math.cos(ly) * Math.cos(lp)); ending.torch(lamp, fwd); lamp.target.position.copy(lamp.position).add(fwd); lamp.target.updateMatrixWorld();
   S.level = lampLevel(dt); lamp.map = beams[S.pale ? 1 : 0]; lamp.intensity = LAMP * S.level * (S.pale ? PALE : 1); if (S.pale) lamp.color.setRGB(0.88, 0.95, 1); else lamp.color.setRGB(1, 0.85 - 0.22 * (1 - clamp(S.level, 0, 1)), 0.66 - 0.36 * (1 - clamp(S.level, 0, 1)));
   bounce.color.setHex(S.pale ? 0xc3cddb : 0xd8b88e);
   const hit = map.ray(lamp.position, fwd); bounce.position.copy(lamp.position).addScaledVector(fwd, Math.max(0.15, hit - 0.45)); bounce.intensity = LAMP / 34 * S.level * clamp(1.5 / (hit * hit + 1.2), 0, 0.75);
+  if (S.peek > 0.01) { // through the gap the beam spills into the dark on the far side
+    const dx = GAP.x - lamp.position.x, dz = GAP.z - lamp.position.z, l = Math.hypot(dx, dz) || 1;
+    bounce.position.set(GAP.x + dx / l * 5.4, lamp.position.y + 0.3, GAP.z + dz / l * 5.4); bounce.intensity = LAMP / 34 * S.level * 30 * S.peek; bounce.distance = 5.6;
+    lamp.intensity *= 1 - 0.55 * S.peek; // and the camera stops down for the timber in front of it
+  } else bounce.distance = 5;
   rescue.shine(bounce, S, camera, dt);
-  S.exposure = damp(S.exposure, clamp(EXPOSURE.base + hit * EXPOSURE.perMetre, EXPOSURE.min, EXPOSURE.max) * (S.level < 0.1 ? EXPOSURE.lampOff : 1), 2.2, dt); // auto-exposure hunts a little late
+  S.exposure = damp(S.exposure, (S.safe && S.level < 0.1 ? EXPOSURE.max : clamp(EXPOSURE.base + THREE.MathUtils.lerp(hit, 5, S.peek) * EXPOSURE.perMetre, EXPOSURE.min, EXPOSURE.max)) * (S.level < 0.1 ? EXPOSURE.lampOff : 1), 2.2, dt); // auto-exposure hunts a little late
   S.glitch = Math.max(0, S.glitch - dt * 0.6);
 
   // drips
@@ -176,7 +189,7 @@ function update(dt) {
   else if (S.after && S.time > S.after) { S.after = 0; S.chainV += 0.75; sound?.chain(cp, 1.6); }
 
   if (haunts.log.length !== S.scares) { S.scares = haunts.log.length; if (S.scares) ambience.fear = S.time + 16; }
-  rescue.update(dt, S, sound, ending, camera); hunt.update(dt, S, sound, ending, phone.open && !phone.dead); S.hunted = hunt.on;
+  watcher.update(dt, S, map, camera, sound, ending, rescue); rescue.watched = watcher.on; rescue.update(dt, S, sound, ending, camera); hunt.update(dt, S, sound, ending, phone.open && !phone.dead); S.hunted = hunt.on;
   dread.update(S, sound, ending); phone.update(dt, S, camera, sound, ending); phone.model.visible = !phone.has && inWing(S.pos);
   haunts.update(dt, S, map, camera, fwd, sound, pools[1], ending);
 
@@ -195,7 +208,7 @@ function update(dt) {
   if (sift) { const U = sift.U; if (rescue.near) rescue.since ??= S.rec; const age = rescue.near ? S.rec - rescue.since : S.rec; sift.visible = age < 240 && camera.position.distanceToSquared(sift.at) < 90; U.age.value = age; U.lp.value.copy(lamp.position); U.ld.value.copy(fwd); U.li.value = lamp.intensity; U.lc.value.copy(lamp.color); U.px.value = cam.rt.height * 0.77; }
   if (sound) { camera.getWorldDirection(tmp); sound.listener(camera.position, tmp); }
 }
-function draw() { cam.mist.uniforms.dust.value = 0.22 + 0.95 * Math.exp(-S.rec / 24) + 0.8 * falls.puff ** 2 + (ending.fell && ending.t > ending.hits ? 2.6 : 0); cam.render(S.time, S.exposure, S.glitch); }
+function draw() { cam.mist.uniforms.density.value = 0.040 * (1 - 0.8 * (S.peek ?? 0)); cam.mist.uniforms.dust.value = 0.22 + 0.95 * Math.exp(-S.rec / 24) + 0.8 * falls.puff ** 2 + (ending.fell && ending.t > ending.hits ? 2.6 : 0); cam.render(S.time, S.exposure, S.glitch); }
 
 const pad = (n) => String(Math.floor(n)).padStart(2, '0');
 const tall = matchMedia('(orientation: portrait)');
@@ -214,22 +227,19 @@ function frame(now) {
 let locked = false, drag = false;
 function finish() { // the tape runs out
   S.playing = false; S.ended = true; keys.clear(); touch?.show(false); hud.hidden = true; phone.close(true); for (const k of ['prompt', 'note']) $(k).hidden = true; if (document.pointerLockElement) document.exitPointerLock();
-  if (ending.saved && phone.has) { // the best there is: out, and with the one thing that says what happened
-    $('found').textContent = 'The man on the rope was Theo. He had been up on the hillside for two days, calling down every hole he could find, and he thought it was Casey who had answered. The man he pulled up was a stranger with a camera, who had never heard of Casey but had his phone in his jacket.\n\nIt found a signal on the drive down to Leadville. One of the messages that went out was to Maya, written at 11:58 the first night: “I love you. I should have just come home.”\n\nCasey has not been found. The county sealed the mine in the spring.'; $('end').classList.add('solved');
-  } else if (ending.saved) $('found').textContent = 'The camera came up with its owner. Nobody has gone back down for the others.';
-  else if (ending.fell) $('found').textContent = 'The camera was found in nine feet of water. The rest of the pit has never been searched.';
-  else if (ending.reading) $('found').textContent = 'The camera was found beside a phone. The phone belonged to somebody else.';
-  else if (ending.unlit) $('found').textContent = 'The camera was found in the dark. Its light still worked.';
-  else if (ending.dead) $('found').textContent = 'The camera was found in the dark, its battery empty. Something had carried it.';
+  const e = record(reached(ending, phone)); $('found').textContent = e.text; $('end').classList.toggle('solved', !!e.long);
+  $('which').textContent = `Ending ${e.n} of ${e.of}: ${e.name}`; $('tally').textContent = (e.fresh ? 'New ending. ' : 'You have seen this one before. ') + (e.count === e.of ? `You have found all ${e.of}.` : `You have found ${e.count} of ${e.of}.`);
+  $('slots').replaceChildren(...ENDINGS.map((x, i) => { const o = document.createElement('li'), got = found().has(x.id); o.textContent = got ? `${i + 1}  ${x.name}` : `${i + 1}  Not found`; o.className = x.id === e.id ? 'now' : got ? 'got' : ''; if (x.id === e.id) o.setAttribute('aria-current', 'true'); return o; }));
   $('length').textContent = shown.slice(0, 8); $('end').hidden = false; $('again').focus(); setTimeout(() => sound?.C.suspend(), 1500);
 }
 $('again').onclick = () => location.reload();
+if (found().size) { $('sofar').textContent = `Endings found: ${found().size} of ${ENDINGS.length}`; $('sofar').hidden = false; }
 const credits = $('credits'), roll = (on) => { credits.hidden = !on; menu.hidden = on; if (on) { credits.scrollTop = 0; $('cback').focus({ preventScroll: true }); } else $('copen').focus(); };
 $('copen').onclick = () => roll(true); $('cback').onclick = () => roll(false);
 credits.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); roll(false); } });
 const title = new Title($('music'), rec);
 function play() { title.end(); S.playing = true; menu.hidden = true; menu.classList.remove('title'); hud.hidden = false; sound.C.resume().then(() => { if (!S.begun) { S.begun = true; sound.aftermath(sun.hit.value); } }); if (touch) { touch.show(true); settle(); } else canvas.requestPointerLock?.()?.catch?.(() => {}); rec.blur(); }
-function pause() { if (!S.playing) return; phone.close(true); S.playing = false; keys.clear(); touch?.show(false); menu.hidden = false; label.textContent = 'Resume'; sound?.C.suspend(); if (document.pointerLockElement) document.exitPointerLock(); rec.focus(); }
+function pause() { if (!S.playing) return; phone.close(true); S.playing = false; keys.clear(); touch?.show(false); menu.hidden = false; for (const o of menu.querySelectorAll('.found')) o.hidden = !phone.has || phone.dead; label.textContent = 'Resume'; sound?.C.suspend(); if (document.pointerLockElement) document.exitPointerLock(); rec.focus(); }
 rec.onclick = play;
 document.addEventListener('pointerlockchange', () => { const now = document.pointerLockElement === canvas; if (locked && !now && !phone.open) pause(); locked = now; });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
@@ -269,14 +279,14 @@ addEventListener('keyup', (e) => keys.delete(e.code));
   mine.eyeMat = mine.eyes.children[0].material; scene.add(mine.root);
   pools = mine.pools.map((b) => makeWater(b, Q[quality.value].refl)); scene.add(...pools);
   chains = new Chains(mine); scene.add(chains.group);
-  ending = new Ending(mine); scene.add(mine.stalker); rescue = new Rescue(mine); scene.add(rescue.rope, rescue.eyes); rescue.load(sound, import.meta.env.BASE_URL).catch(() => {}); haunts = new Haunts(mine); scene.add(haunts.fig);
+  ending = new Ending(mine); scene.add(mine.stalker); rescue = new Rescue(mine); scene.add(rescue.rope, rescue.eyes); rescue.load(sound, import.meta.env.BASE_URL).catch(() => {}); haunts = new Haunts(mine); watcher = new Watcher(mine); scene.add(haunts.fig, watcher.fig);
   phone = new Phone(mine, map, { code: mine.code, base: import.meta.env.BASE_URL, onClose: () => { if (S.playing && !isTouch) canvas.requestPointerLock?.()?.catch?.(() => {}); } }); scene.add(phone.model, phone.light);
   const g = new THREE.SphereGeometry(0.006, 6, 6).scale(0.6, 3, 0.6), m = new THREE.MeshStandardMaterial({ color: 0x9fb0b4, roughness: 0.1 });
   dripMeshes = mine.drips.map((p) => { const f = map.sample(map.floor, p.x, p.z), pool = poolAt(p.x, p.z), wet = !!pool && f < pool.level, mesh = new THREE.Mesh(g, m); scene.add(mesh); return { p, m: mesh, wet, pool, ground: wet ? pool.level : f, fall: -1, every: 1.8 + Math.random() * 5, wait: Math.random() * 3 }; });
   S.pos.set(mine.start.x, map.sample(map.floor, mine.start.x, mine.start.z), mine.start.z); sift = makeSift(S.pos, sun.hit.value); sift.at = S.pos.clone(); scene.add(sift);
-  resize(); ending.show(true); haunts.show(true); rescue.rope.visible = rescue.eyes.visible = true; await renderer.compileAsync(scene, camera); for (const k of ['map', 'roughnessMap', 'normalMap']) renderer.initTexture(mine.wall.material[k]); renderer.initTexture(beams[1]); for (const t of mine.tags) renderer.initTexture(t.userData.map); update(0.016); draw(); ending.show(false); haunts.show(false); rescue.rope.visible = rescue.eyes.visible = false; S.rec = 0; draw(); draw();
+  resize(); ending.show(true); haunts.show(watcher.fig.visible = true); rescue.rope.visible = rescue.eyes.visible = true; await renderer.compileAsync(scene, camera); for (const k of ['map', 'roughnessMap', 'normalMap']) renderer.initTexture(mine.wall.material[k]); renderer.initTexture(beams[1]); for (const t of mine.tags) renderer.initTexture(t.userData.map); update(0.016); draw(); ending.show(false); haunts.show(watcher.fig.visible = false); rescue.rope.visible = rescue.eyes.visible = false; S.rec = 0; draw(); draw();
   $('date').textContent = new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }).toUpperCase();
   S.eye = 0.40; ambience.low = true; ambience.ready = true; S.yaw = S.lyaw = 0.10; S.pitch = S.lpitch = 0.16; S.time = 0; S.nextDip = 9;
   label.textContent = 'Record'; rec.disabled = false; requestAnimationFrame(frame);
-  if (import.meta.env.DEV) window.__mine = { seals, title, breath, phone, touch, rescue, falls, glints, inWing, hunt, dread, ambience, Sound, motes, S, map, mine, pools, chains, ending, haunts, update, draw, renderer, scene, camera, lamp, cam, keys, startDip }, import('./devwalk.js').then((d) => { window.__mine.walk = d.walker(window.__mine); });
+  if (import.meta.env.DEV) window.__mine = { seals, watcher, title, breath, phone, touch, rescue, falls, glints, inWing, hunt, dread, ambience, Sound, motes, S, map, mine, pools, chains, ending, haunts, update, draw, renderer, scene, camera, lamp, cam, keys, startDip }, import('./devwalk.js').then((d) => { window.__mine.walk = d.walker(window.__mine); });
 })().catch((e) => { console.error(e); label.textContent = 'Could not load the mine'; });

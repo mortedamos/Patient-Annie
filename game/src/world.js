@@ -16,7 +16,9 @@ function daylit(m) {
         float inShaft = 1. - smoothstep(1.2, 2.1, length(vDay.xz - mix(sunHit.xz, sunTop.xz, h)));
         float ray = exp(-pow(d / .27, 4.)) * max(dot(n, -normalize(ab)), 0.) * 1.5;
         float sky = inShaft * (.34 * h * h * h * h + .020 * h + .006 * max(n.y, 0.) + exp(-d * d * 1.3) * .035 * (1. - h));
-        totalEmissiveRadiance += diffuseColor.rgb * vec3(.80, .92, 1.) * (ray + sky); }`);
+        vec3 lip = sunHit + vec3(0., .5, -.4) - vDay; float far2 = dot(lip, lip); // what comes off the lit rubble and a little way down the first tunnel
+        float spill = .30 / (1.6 + far2) * (.25 + .75 * max(dot(n, lip) / sqrt(far2), 0.)) * smoothstep(-11., -1., vDay.z) * (1. - smoothstep(3., 6., vDay.y));
+        totalEmissiveRadiance += diffuseColor.rgb * vec3(.80, .92, 1.) * (ray + sky + spill); }`);
   };
   return c;
 }
@@ -42,6 +44,7 @@ export async function loadMine(renderer, onProgress) {
     let p = o, loose = false;
     while (p) { if (p === chain || p === eyes || p === kibble || /^(Fall_\d|Shoe$|Hole_|WalkDeck_|Shut_)/.test(p.name) || /Water$/.test(p.name)) loose = true; p = p.parent; }
     if (!loose) solids.push(o);
+    if (m.name === 'Enamel') m.color.setRGB(0.66, 0.64, 0.59); // or the torch bleaches the dirt off it
     if (m.name === 'Eyes') { o.castShadow = false; o.material.color.set(0); }
   });
   const pools = ['Water', 'DeepWater', 'PitWater'].map((n) => { const w = root.getObjectByName(n), b = new THREE.Box3().setFromObject(w); w.removeFromParent(); return b; });
@@ -89,7 +92,7 @@ export async function loadMine(renderer, onProgress) {
   const day = new Map(); root.traverse((o) => {
     if (!o.isMesh) return;
     if (o.material.name === 'Sky') { o.material = new THREE.MeshBasicMaterial({ color: new THREE.Color(5.2, 6.0, 6.6) }); o.castShadow = false; return; }
-    let c = false; for (let p = o; p; p = p.parent) c ||= /^(CaveIn|StaticCave_)/.test(p.name); if (!c) return;
+    let c = false; for (let p = o; p; p = p.parent) c ||= /^(CaveIn|StaticCave_|Tunnel$|Static_)/.test(p.name); if (!c) return;
     if (!day.has(o.material)) day.set(o.material, daylit(o.material)); o.material = day.get(o.material);
   });
   const pos = (n) => root.getObjectByName(n).getWorldPosition(new THREE.Vector3());
@@ -101,6 +104,7 @@ export async function loadMine(renderer, onProgress) {
 }
 
 const CRAWL = [-23.3, -28.7]; // along the tunnel
+const DOOR = [9.7, 12.2, -43.98, -43.12]; // the rusted door and its frame: up to it, never into it
 const BRINK = -58.45; // the edge of the shaft
 
 /** Top-down map of the mine: where you can stand, how high the floor is, how low the roof is. */
@@ -141,6 +145,7 @@ export class WalkMap {
       if (rel < 0.32) { if (y > floor[k]) { floor[k] = y; if (rel > 0.012) surf[k] = { Timber: 2, Rust: 3 }[m.material.name] ?? 1; } } else if (rel < 1.2 && !crawl(k)) block[k] = 1; else if (rel < 0.52) block[k] = 1; else if (y < ceil[k]) ceil[k] = y;
     });
     for (let k = 0; k < Math.floor((BRINK - z0) / C) * W; k++) if (x0 + (k % W) * C > 7) block[k] = 1;
+    for (let z = DOOR[2]; z < DOOR[3]; z += C) for (let x = DOOR[0]; x < DOOR[1]; x += C) block[this.idx(x, z)] = 1;
     // everything not connected to the start is solid
     const seen = new Uint8Array(N), stack = [this.idx(start.x, start.z)]; seen[stack[0]] = 1;
     while (stack.length) { const k = stack.pop(); for (const d of [1, -1, W, -W]) { const q = k + d; if (q >= 0 && q < N && !seen[q] && !block[q] && ground[q] > -8) { seen[q] = 1; stack.push(q); } } }
