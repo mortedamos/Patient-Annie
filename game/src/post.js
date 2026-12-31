@@ -12,10 +12,10 @@ export class Camcorder {
     this.tri = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.tri.frustumCulled = false;
     this.mist = new THREE.ShaderMaterial({
       depthTest: false, depthWrite: false, vertexShader: quad,
-      uniforms: { tNoise: { value: fogNoise() }, tDepth: { value: null }, tShadow: { value: null }, invVP: { value: new THREE.Matrix4() }, shadowM: { value: null }, cam: { value: new THREE.Vector3() }, lp: { value: new THREE.Vector3() }, ld: { value: new THREE.Vector3() }, lc: { value: new THREE.Color() }, li: { value: 0 }, time: { value: 0 }, steps: { value: 28 }, density: { value: 0.040 }, sunTop: sun.top, sunHit: sun.hit, dust: { value: 1 } },
+      uniforms: { tNoise: { value: fogNoise() }, tDepth: { value: null }, tShadow: { value: null }, invVP: { value: new THREE.Matrix4() }, shadowM: { value: null }, cam: { value: new THREE.Vector3() }, lp: { value: new THREE.Vector3() }, ld: { value: new THREE.Vector3() }, lc: { value: new THREE.Color() }, li: { value: 0 }, time: { value: 0 }, steps: { value: 28 }, density: { value: 0.040 }, sunTop: sun.top, sunHit: sun.hit, sunShade: sun.shade, dust: { value: 1 } },
       fragmentShader: /* glsl */`
         precision highp sampler2DShadow; precision highp sampler3D; uniform sampler3D tNoise;
-        uniform sampler2D tDepth; uniform sampler2DShadow tShadow; uniform mat4 invVP, shadowM; uniform vec3 cam, lp, ld, lc; uniform vec3 sunTop, sunHit; uniform float li, time, density, dust; uniform int steps; varying vec2 vUv;
+        uniform sampler2D tDepth; uniform sampler2DShadow tShadow; uniform mat4 invVP, shadowM; uniform vec3 cam, lp, ld, lc; uniform vec3 sunTop, sunHit; uniform float li, time, density, dust, sunShade; uniform int steps; varying vec2 vUv;
         float w3(vec3 p){ return texture(tNoise,p).r; }
         float bayer(vec2 p){ ivec2 i=ivec2(mod(p,4.)); int a=i.x^i.y; return (float(((a&1)<<3)|((i.y&1)<<2)|((a&2))|((i.y&2)>>1))+.5)/16.; }
         void main(){
@@ -34,7 +34,7 @@ export class Camcorder {
             vec4 sc=shadowM*vec4(p,1.); sc.xyz/=sc.w; float sh=1.;
             if(sc.x>0.&&sc.x<1.&&sc.y>0.&&sc.y<1.&&sc.w>0.) sh=texture(tShadow,vec3(sc.xy,sc.z-.0006));
             sum+=T*den*dt*lc*tint*li*cone*sh/(d2+.8)*.045; 
-            if(p.z>.5){ vec3 ab=sunHit-sunTop; float st=dot(p-sunTop,ab)/dot(ab,ab), sd=length(p-sunTop-ab*st), r=mix(.10,.21,clamp(st,0.,1.)); float beam=st<1.05?exp(-sd*sd/(r*r))*(.55+.9*w):0.; float hz=clamp((p.y-1.)/12.,0.,1.); sum+=T*(density*1.2+den*.5)*dt*vec3(.80,.92,1.)*(beam*5.2*smoothstep(.2,1.5,length(p-cam))+hz*hz*hz*.8); }
+            if(p.z>.5){ vec3 ab=sunHit-sunTop; float st=dot(p-sunTop,ab)/dot(ab,ab), sd=length(p-sunTop-ab*st), r=mix(.10,.21,clamp(st,0.,1.)); float beam=st<1.05?exp(-sd*sd/(r*r))*(.55+.9*w):0.; float hz=clamp((p.y-1.)/12.,0.,1.); sum+=T*(density*1.2+den*.5)*dt*(1.-sunShade)*vec3(.80,.92,1.)*(beam*5.2*smoothstep(.2,1.5,length(p-cam))+hz*hz*hz*.8); }
             T*=exp(-den*dt*.8);
           }
           gl_FragColor=vec4(sum,T);

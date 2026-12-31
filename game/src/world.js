@@ -5,21 +5,21 @@ import { rig } from './body.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
 /** Daylight that falls down the shaft. It is added to the rock directly, so it needs no extra light or shadow map. */
-export const sun = { top: { value: new THREE.Vector3() }, hit: { value: new THREE.Vector3() }, on: { value: 1 } };
+export const sun = { top: { value: new THREE.Vector3() }, hit: { value: new THREE.Vector3() }, shade: { value: 0 } }; // shade: how much of it somebody at the top is standing in
 function daylit(m) {
   const c = m.clone(); c.name = m.name; c.customProgramCacheKey = () => 'daylit' + m.customProgramCacheKey();
   c.onBeforeCompile = (s) => {
     m.onBeforeCompile(s);
-    s.uniforms.sunTop = sun.top; s.uniforms.sunHit = sun.hit;
+    s.uniforms.sunTop = sun.top; s.uniforms.sunHit = sun.hit; s.uniforms.sunShade = sun.shade;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDay;').replace('#include <project_vertex>', '#include <project_vertex>\nvDay = (modelMatrix * vec4(transformed, 1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDay; uniform vec3 sunTop, sunHit;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDay; uniform vec3 sunTop, sunHit; uniform float sunShade;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { vec3 ab = sunHit - sunTop, n = inverseTransformDirection(normal, viewMatrix); float t = clamp(dot(vDay - sunTop, ab) / dot(ab, ab), 0., 1.), d = length(vDay - sunTop - ab * t), h = clamp((vDay.y - 1.) / 12., 0., 1.);
         float inShaft = 1. - smoothstep(1.2, 2.1, length(vDay.xz - mix(sunHit.xz, sunTop.xz, h)));
         float ray = exp(-pow(d / .27, 4.)) * max(dot(n, -normalize(ab)), 0.) * 1.5;
         float sky = inShaft * (.34 * h * h * h * h + .020 * h + .006 * max(n.y, 0.) + exp(-d * d * 1.3) * .035 * (1. - h));
         vec3 lip = sunHit + vec3(0., .5, -.4) - vDay; float far2 = dot(lip, lip); // what comes off the lit rubble and a little way down the first tunnel
         float spill = .30 / (1.6 + far2) * (.25 + .75 * max(dot(n, lip) / sqrt(far2), 0.)) * smoothstep(-11., -1., vDay.z) * (1. - smoothstep(3., 6., vDay.y));
-        totalEmissiveRadiance += diffuseColor.rgb * vec3(.80, .92, 1.) * (ray + sky + spill); }`);
+        totalEmissiveRadiance += diffuseColor.rgb * vec3(.80, .92, 1.) * (ray * (1. - sunShade) + sky * (1. - .6 * sunShade) + spill * (1. - .6 * sunShade)); }`);
   };
   return c;
 }

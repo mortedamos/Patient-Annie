@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { decode } from './audio.js';
 import { makeRope } from './rope.js';
+import { Theo } from './theo.js';
 
 const { clamp, smoothstep, lerp } = THREE.MathUtils, rnd = (a, b) => a + Math.random() * (b - a);
 const TIME = 780, STAY = 90; // thirteen minutes after the fall someone looks in; they wait a minute and a half
@@ -10,8 +11,8 @@ const TOP = 13.2, HANG = 0.95, LOWER = 8, UP = 13.5;
 /** The only way out. He will not come into the daylight; be standing in it when they call. idle -> call -> rope -> climb, or idle -> call -> gone. */
 export class Rescue {
   constructor(mine) {
-    this.state = 'idle'; this.t = 0; this.next = 0; this.pace = rnd(6, 12); this.log = [];
-    const at = (n) => mine.root.getObjectByName(n).getWorldPosition(new THREE.Vector3()); this.hit = at('SunHit'); this.top = new THREE.Vector3(0.16, TOP, 3.86); this.foot = new THREE.Vector3(-0.10, HANG, 3.52);
+    this.state = 'idle'; this.theo = new Theo(mine.root.getObjectByName('Sky')); this.t = 0; this.next = 0; this.pace = rnd(6, 12); this.log = [];
+    const at = (n) => mine.root.getObjectByName(n).getWorldPosition(new THREE.Vector3()); this.hit = at('SunHit'); this.top = new THREE.Vector3(0.30, TOP, 3.64); this.q = new THREE.Vector3(); /* through the gap where the board has gone */ this.foot = new THREE.Vector3(-0.10, HANG, 3.52);
     const hemp = new THREE.MeshStandardMaterial({ color: 0x8a7852, vertexColors: true, roughness: 0.95, emissive: 0x2a2822, emissiveIntensity: 0.5 }), pts = []; const L = this.top.clone().sub(this.foot);
     for (let i = 0; i <= 36; i++) { const k = i / 36; pts.push(new THREE.Vector3(L.x * k + 0.016 * Math.sin(i * 0.9), L.y * k, L.z * k + 0.016 * Math.cos(i * 1.3))); }
     this.rope = new THREE.Group(); this.rope.add(new THREE.Mesh(makeRope(pts), hemp)); this.rope.visible = false;
@@ -30,7 +31,7 @@ export class Rescue {
   /** He has one word. The calls run from calmest to loudest, and `pool` says which suit the moment. Never the same one twice running. */
   shout(S, sound, pool, n = 1, gap = 2.4, g = 1) { if (!this.hello) return; let w = 0; for (; n--; w += gap * rnd(0.9, 1.15)) { let i; do i = pool[Math.random() * pool.length | 0]; while (i === this.last && pool.length > 1); this.last = i; (this.heard ??= []).push(i); this.say(this.hello[i], S, sound, g, w); } }
   update(dt, S, sound, ending, camera) {
-    this.t += dt; const t = this.t, inside = this.safe(S); S.safe = inside && !ending.held; this.clock = S.time;
+    this.t += dt; const t = this.t, inside = this.safe(S); S.safe = inside && !ending.held; this.clock = S.time; this.theo.update(dt, this.state, t);
     if (ending.saved) return this.climb(S, sound, ending);
     if (ending.running) return;
     // he will not cross into it, but he does not go away either
@@ -50,8 +51,8 @@ export class Rescue {
       return;
     }
     if (this.state === 'gone') return;
-    const k = clamp((t - 3.4) / LOWER, 0, 1), jerk = 0.05 * Math.sin(t * 5.3) * (k < 1 ? 1 : 0); this.rope.visible = t > 3.4; this.rope.position.set(this.foot.x, this.foot.y + (TOP - 1) * (1 - k) + jerk, this.foot.z); // hand over hand
-    const sw = 0.020 * (1.3 - k) + 0.004; this.rope.rotation.set(sw * Math.sin(t * 1.7), t * 0.25 * (1 - k), sw * Math.cos(t * 1.3));
+    const k = clamp((t - 3.4) / LOWER, 0, 1), jerk = 0.05 * Math.sin(t * 5.3) * (k < 1 ? 1 : 0); this.rope.visible = t > 3.4; const sw = 0.020 * (1.3 - k) + 0.004; this.rope.rotation.set(sw * Math.sin(t * 1.7), 0, sw * Math.cos(t * 1.3));
+    this.rope.position.copy(this.top).sub(this.q.copy(this.top).sub(this.foot).multiplyScalar(k).applyEuler(this.rope.rotation)); this.rope.position.y += jerk; // hand over hand, always out of the same gap
     if (k > 0 && k < 1 && t > this.next) { this.next = t + rnd(0.5, 1.1); sound?.burst(sound.at(this.foot, 0.9), { f: 900, to: 500, q: 0.7, g: 0.13, a: 0.08, d: 0.3 }); if (Math.random() < 0.5) sound?.trickle(new THREE.Vector3(0, 2, 3.7), 0.6); }
     if (k === 1 && !this.asked) { this.asked = true; this.next = 0; this.shout(S, sound, [3, 4], 2, 1.9); }
     if (k === 1 && inside && t > 3.4 + LOWER + 2.2) {

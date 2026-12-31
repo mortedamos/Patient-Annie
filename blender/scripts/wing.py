@@ -305,6 +305,14 @@ def post(name,a,b,r,mat=None,k=9): return sweep(name,[(x*random.uniform(.9,1.08)
 def splinters(c,d,n=7,L=(.12,.34)):
     for k in range(n): e=Vector(c)+Vector([random.uniform(-.05,.05) for _ in range(3)]); sweep('WSplinter',[(-.012,-.006),(.012,-.006),(0,.01)],line(e,e+Vector(d)*random.uniform(*L)+Vector([random.uniform(-.06,.06) for _ in range(3)]),3,.004),TI,.9,taper=lambda t:1-.85*t)
 def group(f): b=set(scn.objects); f(); return [o for o in scn.objects if o not in b]
+# ---------- the hole you fell through: the boards on either side of the missing one went too. The random numbers are put back, so that nothing else moves
+_st=random.getstate(); random.seed(8)
+for n_,cut in(('CLid.005',-4.31),('CLid.007',-4.39)):
+    o_=bpy.data.objects[n_]; bm=bmesh.new(); bm.from_mesh(o_.data); iv=o_.matrix_world.inverted(); co=iv@Vector((0,cut,0)); no=(iv.to_3x3()@Vector((random.uniform(-.25,.25),1,0))).normalized()
+    r_=bmesh.ops.bisect_plane(bm,geom=bm.verts[:]+bm.edges[:]+bm.faces[:],plane_co=co,plane_no=no,clear_outer=True); ed=[e for e in r_['geom_cut'] if isinstance(e,bmesh.types.BMEdge)]
+    if ed: bmesh.ops.holes_fill(bm,edges=ed)
+    bm.to_mesh(o_.data); bm.free(); xs_=[(o_.matrix_world@v.co).x for v in o_.data.vertices]; splinters(((min(xs_)+max(xs_))/2,cut,13.09),(0,.7,-.25),6,(.08,.22)); print('LID broken',n_,len(o_.data.vertices))
+random.setstate(_st)
 # ---------- pieces
 def block(bx_,by_):
     # ---------- the block: the passage came down
