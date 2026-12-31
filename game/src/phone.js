@@ -52,7 +52,7 @@ const tap = (cls, text, fn) => { const b = el('button', cls, text); b.type = 'bu
 export class Phone {
   constructor(mine, map, { code, base, onClose }) {
     this.code = code; this.base = base; this.onClose = onClose; this.has = this.open = this.unlocked = this.dead = false; this.left = LIFE; this.typed = ''; this.note = 0; this.log = [];
-    this.box = $('phone'); this.view = $('pview'); this.prompt = $('prompt'); this.say = $('note'); this.key = $('tphone');
+    this.box = $('phone'); this.view = $('pview'); this.prompt = $('prompt'); this.say = $('note'); this.key = $('tphone'); this.hint = $('phint'); if (touching()) this.hint.textContent = 'Tap the phone button for phone';
     this.box.style.setProperty('--wall', `url("${new URL(base + 'assets/phone/maya.jpg', document.baseURI).href}")`); this.day = lastSeen(); this.at = new THREE.Vector3(SPOT.x, map.sample(map.floor, SPOT.x, SPOT.z), SPOT.z);
     // face down in the dirt, its little lamp pointing at the roof
     const s = new THREE.Shape(), w = 0.0375, h = 0.0775, r = 0.011; s.moveTo(-w + r, -h); s.lineTo(w - r, -h); s.absarc(w - r, -h + r, r, -Math.PI / 2, 0); s.lineTo(w, h - r); s.absarc(w - r, h - r, r, 0, Math.PI / 2); s.lineTo(-w + r, h); s.absarc(-w + r, h - r, r, Math.PI / 2, Math.PI); s.lineTo(-w, -h + r); s.absarc(-w + r, -h + r, r, Math.PI, Math.PI * 1.5);
@@ -91,7 +91,7 @@ export class Phone {
     if (!this.has || this.dead || this.open || this.S?.playing === false || this.busy) return; this.open = true; this.hold(); this.box.hidden = false; if (this.inhand) root.add('holding'); this.typed = ''; if (document.pointerLockElement) document.exitPointerLock();
     this.go(this.unlocked ? 'home' : 'lock'); this.buzz(0.7);
   }
-  close(quiet) { if (!this.open) return; this.open = false; this.box.hidden = true; if (!this.busy) root.remove('holding'); if (!quiet) { if (!this.told) { this.told = true; this.tell(touching() ? 'Tap Phone to look at it again' : 'P  Look at the phone again', 6); } this.onClose?.(); } }
+  close(quiet) { if (!this.open) return; this.open = false; this.box.hidden = true; if (!this.busy) root.remove('holding'); if (!quiet) this.onClose?.(); }
   /** Somebody already playing on a phone is holding the very thing: it fills their screen, upright, whichever way round theirs is. Bigger screens get to see it in the hand. */
   hold() {
     this.inhand = touching() && Math.min(innerWidth, innerHeight) < 600; root.toggle('inhand', this.inhand); if (!this.inhand) return;
@@ -148,7 +148,7 @@ export class Phone {
 
   percent() { return Math.max(1, Math.ceil(4 * this.left / LIFE)); }
   update(dt, S, camera, sound, ending) {
-    this.S = S; this.sound = sound; this.busy = ending.running && ending.state !== 'drained'; // with your own battery dead there are still a few seconds to get this one's light on
+    this.S = S; this.sound = sound; this.busy = ending.running && ending.state !== 'drained'; const quiet = !this.has || this.dead || this.open || this.busy; if (this.hint.hidden !== quiet) this.hint.hidden = quiet; // with your own battery dead there are still a few seconds to get this one's light on
     if (this.note > 0 && (this.note -= dt) <= 0) this.say.hidden = true;
     const L = this.light;
     if (!this.has) {

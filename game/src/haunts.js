@@ -10,6 +10,7 @@ const SLOT = new THREE.Vector3(6.15, -0.62, -31.15), DRUM = new THREE.Vector3(9.
 const RUN = [new THREE.Vector3(12.0, 0, -53.75), new THREE.Vector3(8.4, 0, -54.35)]; // behind the winding drum, right to left
 
 /** What the stalker does before the shaft. Everything here happens once, and stops for good when the ending begins. */
+const CAUGHT = 0.2; // how often, when you stop, theirs are heard to go on
 export class Haunts {
   constructor(mine) {
     this.fig = another(mine.caged); this.body = new Body(this.fig); this.eye = mine.eyeShine.clone(); this.looks = new Map(); // its own materials, so nothing here can alter the figure in the ending
@@ -26,6 +27,10 @@ export class Haunts {
   face(S) { this.fig.rotation.y = Math.atan2(S.pos.x - this.fig.position.x, S.pos.z - this.fig.position.z); }
   aim(p, camera, fwd) { return this.v.copy(p).sub(camera.position).normalize().dot(fwd); }
 
+  /** One footstep to come, unless she is knocking: she cannot be doing both. */
+  put(S, q) { if (!S.knocks && !S.watched) this.queue.push(q); }
+  /** Can footsteps be heard, or are some about to be? */
+  walking(S) { return this.tail.on || this.queue.length > 0 || S.time < (this.heard ?? -99) + 3; }
   /** Called on each of your steps. */
   step(S) {
     const p = S.pos.clone(); this.path.push(p); if (this.path.length > 40) this.path.shift(); this.run++; if (this.follow(S) || inWing(S.pos)) return;
@@ -35,33 +40,33 @@ export class Haunts {
   }
   /** Anywhere, now and then: for a dozen steps or so, there is one of theirs for each of yours. */
   follow(S) {
-    const t = this.tail; if (this.trails.some((q) => !q.done && S.pos.z < q.from + 1 && S.pos.z > q.to && !inWing(S.pos)) || S.surface === 'crawl' || S.hunted || S.safe) { t.on = false; return false; }
+    const t = this.tail; if (this.trails.some((q) => !q.done && S.pos.z < q.from + 1 && S.pos.z > q.to && !inWing(S.pos)) || S.surface === 'crawl' || S.hunted || S.safe || S.knocks) { t.on = false; return false; }
     if (!t.on) { if (S.time < t.next || this.run < 4) return false; t.on = true; t.n = 0; t.len = 8 + Math.random() * 8 | 0; this.note('followed', S); }
     if (++t.n > t.len + 10) { t.on = false; t.next = S.time + this.lull(S); return false; }
-    this.queue.push({ at: S.time + 0.30 + Math.random() * 0.07, kind: S.water > -50 ? 'wet' : 'bare', g: Math.min(0.8, 0.28 + t.n * 0.05), p: this.behind(S) }); return true;
+    this.put(S, { at: S.time + 0.30 + Math.random() * 0.07, kind: S.water > -50 ? 'wet' : 'bare', g: Math.min(0.8, 0.28 + t.n * 0.05), p: this.behind(S) }); return true;
   }
   lull(S) { return lerp(60, 26, clamp(S.time / 480, 0, 1)) * (0.8 + 0.4 * Math.random()); }
   /** You have stopped. They have not, quite. */
-  extra(S, n) { const p = this.behind(S); for (let i = 0; i < n; i++) this.queue.push({ at: S.time + 0.38 + i * 0.58 + Math.random() * 0.1, kind: S.water > -50 ? 'wet' : 'bare', g: 0.8 - i * 0.12, p: p.clone().lerp(S.pos, i * 0.16) }); }
-  echo(S, t, delay) { t.echoes++; t.last = S.time; this.queue.push({ at: S.time + delay, kind: t.kind, g: Math.min(0.75, 0.30 + t.echoes * 0.06), p: this.behind(S) }); }
+  extra(S, n) { const p = this.behind(S); for (let i = 0; i < n; i++) this.put(S, { at: S.time + 0.38 + i * 0.58 + Math.random() * 0.1, kind: S.water > -50 ? 'wet' : 'bare', g: 0.8 - i * 0.12, p: p.clone().lerp(S.pos, i * 0.16) }); }
+  echo(S, t, delay) { t.echoes++; t.last = S.time; this.put(S, { at: S.time + delay, kind: t.kind, g: Math.min(0.75, 0.30 + t.echoes * 0.06), p: this.behind(S) }); }
   /** About four metres back along the way you came. */
   behind(S) { let d = 0, q = S.pos, i = this.path.length - 1; for (; i >= 0 && d < 4; i--) { d += this.path[i].distanceTo(q); q = this.path[i]; } return q.clone().setY(q.y + 0.1); }
 
   update(dt, S, map, camera, fwd, sound, pool, ending) {
     if (ending.running) { if (!this.over) { this.over = true; this.show(false); this.queue.length = 0; } return; }
-    // footsteps: yours stop, and theirs take two more to notice
-    const v = Math.hypot(S.vel.x, S.vel.y), T = this.tail;
+    // footsteps: yours stop, and usually theirs do too. Only now and then are they caught out
+    const v = Math.hypot(S.vel.x, S.vel.y), T = this.tail; if (S.watched) { this.queue.length = 0; T.on = false; T.next = Math.max(T.next, S.time + 12); }
     if (v < 0.12) {
-      if (T.on && T.n > 2 && !S.hunted) { const n = 1 + (Math.random() * 3 | 0); this.extra(S, n); this.note('extra ' + n, S); T.on = false; T.next = S.time + this.lull(S); }
-      else if (this.run > 5 && !T.on && !S.hunted && !S.safe && S.time > 30 && Math.random() < 0.12) { this.extra(S, 1); this.note('one more', S); }
+      if (T.on && T.n > 2 && !S.hunted && !S.knocks) { if (Math.random() < CAUGHT) { const n = 1 + (Math.random() * 3 | 0); this.extra(S, n); this.note('extra ' + n, S); } else this.queue.length = 0; T.on = false; T.next = S.time + this.lull(S); }
+      else if (this.run > 5 && !T.on && !S.hunted && !S.knocks && !S.safe && S.time > 30 && Math.random() < 0.02) { this.extra(S, 1); this.note('one more', S); }
       this.run = 0;
     } else if (T.on && this.path.length > 6 && this.aim(this.behind(S).setY(S.pos.y + 1), camera, fwd) > 0.5) { T.on = false; T.next = S.time + this.lull(S); } // you are looking; there is nobody there
     const away = inWing(S.pos); if (!away) for (const t of this.trails) if (!t.done && t.echoes >= 3) {
       const out = S.pos.z < t.to || S.pos.z > t.from + 1;
-      if (v < 0.12 || out) { t.done = true; this.note('steps ' + t.kind + (out ? ' passed' : ' caught'), S); const p = this.behind(S); this.queue.push({ at: S.time + 0.42, kind: t.kind, g: 0.75, p }, { at: S.time + 1.02, kind: t.kind, g: 0.6, p }); }
+      if (v < 0.12 || out) { t.done = true; this.note('steps ' + t.kind + (out ? ' passed' : ' caught'), S); if (v < 0.12 && Math.random() >= CAUGHT) { this.queue.length = 0; continue; } const p = this.behind(S); this.put(S, { at: S.time + 0.42, kind: t.kind, g: 0.75, p }); this.put(S, { at: S.time + 1.02, kind: t.kind, g: 0.6, p }); }
     }
     for (let i = this.queue.length - 1; i >= 0; i--) if (S.time >= this.queue[i].at) {
-      const q = this.queue.splice(i, 1)[0]; if (q.kind === 'wet') sound?.wade(q.p, q.g * FEET); else if (q.kind === 'deep') { sound?.wade(q.p, q.g * FEET); pool.ring(q.p.x, q.p.z, 0.3, S.time); } else sound?.bare(q.p, q.g * FEET);
+      const q = this.queue.splice(i, 1)[0]; this.heard = S.time; if (q.kind === 'wet') sound?.wade(q.p, q.g * FEET); else if (q.kind === 'deep') { sound?.wade(q.p, q.g * FEET); pool.ring(q.p.x, q.p.z, 0.3, S.time); } else sound?.bare(q.p, q.g * FEET);
     }
     if (away) return; this.inSlot(dt, S, camera, fwd, sound, pool); this.byDrum(dt, S, map, camera, fwd, sound);
   }

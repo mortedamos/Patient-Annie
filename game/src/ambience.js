@@ -15,7 +15,8 @@ export class Ambience {
 
   update(dt, S, { prone, run, v, depth }, sound, ending) {
     if (ending.running || !sound || !this.ready) { S.kick = 0; return; }
-    this.cough(dt, S, sound);
+    this.cough(dt, S, sound); const hush = S.watched; // she is at the edge of the light: nothing else makes a sound, and you hardly dare to
+    if (hush) { this.chainAt = Math.max(this.chainAt, S.time + 9); this.fallAt = Math.max(this.fallAt, S.time + 5); this.dark = Math.max(this.dark, S.time + 7); }
     // breathing follows what your body is doing, and takes a while to settle afterwards
     const moving = clamp(v / 1.3, 0, 1), want = Math.max(0.10 + 0.14 * moving, run ? 0.85 * moving : 0, prone ? 0.62 + 0.25 * moving : 0, S.eye < 1.3 ? 0.28 + 0.17 * moving : 0, depth > 0.25 ? 0.25 + 0.3 * moving : 0) + (S.on ? 0 : 0.12);
     this.effort = damp(this.effort, Math.min(1, want), want > this.effort ? 0.9 : 0.16, dt);
@@ -30,7 +31,7 @@ export class Ambience {
       // frightened after the fall, in the dark, down low, or just after seeing something; winded when hurrying or wading; otherwise calm
       const mood = !S.on || prone || S.time < this.fear ? 'scared' : this.effort > 0.40 ? 'hard' : 'calm', e = this.effort; if (mood !== this.mood) { this.mood = mood; this.log.push([mood, +S.time.toFixed(1)]); }
       const let_go = this.held ? 1.45 : 1; if (this.held) { this.held = 0; this.holdAt = S.time + rnd(9, 22); }
-      const d = sound.breath(mood, let_go * (mood === 'calm' ? 0.13 + 0.25 * e : 0.16 + 0.26 * e)); this.puffs = [[S.time + sound.outAt, S.time + d * 0.94, clamp((mood === 'calm' ? 0.42 : mood === 'hard' ? 0.85 : 0.68) * (let_go > 1 ? 1.4 : 1), 0, 1.1)]]; this.next = S.time + d + (mood === 'calm' ? rnd(0.5, 1.1) : mood === 'hard' ? 0.02 : rnd(0, 0.12));
+      const d = sound.breath(mood, (hush ? 0.45 : 1) * let_go * (mood === 'calm' ? 0.13 + 0.25 * e : 0.16 + 0.26 * e)); this.puffs = [[S.time + sound.outAt, S.time + d * 0.94, clamp((mood === 'calm' ? 0.42 : mood === 'hard' ? 0.85 : 0.68) * (let_go > 1 ? 1.4 : 1), 0, 1.1)]]; this.next = S.time + d + (mood === 'calm' ? rnd(0.5, 1.1) : mood === 'hard' ? 0.02 : rnd(0, 0.12));
     }
 
     // loose stone still finding its way down the shaft, less and less of it
@@ -57,7 +58,7 @@ export class Ambience {
     this.kickV += (-170 * S.kick - 15 * this.kickV) * dt; S.kick += this.kickV * dt;
   }
   answer(S, sound, n) {
-    const k = n < 4 ? n : Math.floor(Math.random() * 4), s = Math.random() < 0.5 ? 1 : -1; this.log.push(['dark ' + k, +S.time.toFixed(1)]); sound.swell();
+    let k = n < 4 ? n : Math.floor(Math.random() * 4); if (k === 2) { if (S.knocks) k = 0; else S.walkers = S.time + 6; } const s = Math.random() < 0.5 ? 1 : -1; this.log.push(['dark ' + k, +S.time.toFixed(1)]); sound.swell();
     if (k === 0) sound.groan(this.around(S, 6, 0.5 * s), 2.2);
     if (k === 1) sound.scrape(this.around(S, 2.6, 2.1 * s));
     if (k === 2) { sound.farChain(this.around(S, 5, 2.7 * s)); for (let i = 0; i < 3; i++) sound.bare(this.around(S, 4.2 - i * 0.9, 2.9 * s), 0.8, 1.3 + i * 0.62); }

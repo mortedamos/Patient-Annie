@@ -34,8 +34,9 @@ export class Rescue {
     if (ending.saved) return this.climb(S, sound, ending);
     if (ending.running) return;
     // he will not cross into it, but he does not go away either
-    if (inside && !S.on && !this.watched) {
-      this.pace -= dt; if (this.pace < 0) {
+    if (this.watched) { this.pace = Math.max(this.pace, 15); this.eyes.visible = false; }
+    else if (inside && !S.on) {
+      this.pace -= dt; if (this.pace < 0 && !S.knocks) { S.walkers = S.time + 7;
         this.pace = rnd(8, 19); const side = rnd(-0.5, 0.5), z0 = rnd(-1.6, -0.4), way = Math.random() < 0.5 ? 1 : -1; for (let i = 0; i < 3 + Math.random() * 4; i++) sound?.bare(new THREE.Vector3(side, 0.1, z0 + way * i * 0.35), 1.1, i * rnd(0.42, 0.6)); if (Math.random() < 0.4) sound?.rasp(new THREE.Vector3(side, 1.5, z0), 1.1);
         if (Math.random() < 0.45) { this.eyes.position.set(side, 1.62, z0 - 0.4); this.eyes.rotation.set(0, 0, 0); this.eyes.visible = true; this.blink = S.time + 0.28; }
       }

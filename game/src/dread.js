@@ -10,6 +10,7 @@ export class Dread {
   update(S, sound, ending) {
     if (!sound) return;
     if (ending.running) { if (!this.over) { this.over = true; if (this.bus) this.bus.gain.setTargetAtTime(0, sound.C.currentTime, 0.4); } return; }
+    if (S.watched) this.next = Math.max(this.next, S.time + 12);
     if (S.time < this.next) return;
     let i = Math.floor(Math.random() * PHRASES.length); if (i === this.last) i = (i + 1) % PHRASES.length; this.last = i;
     const d = this.play(sound, PHRASES[i], pick(ROOTS)); this.log.push([+S.time.toFixed(1), i, +d.toFixed(1)]);

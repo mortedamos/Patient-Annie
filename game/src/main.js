@@ -100,13 +100,13 @@ function lampLevel(dt) {
   return S.on ? v : 0;
 }
 
-// The torch lasts eight and a half minutes. It drains half as fast switched off, fades through the last fifth, and when it dies you are caught.
+// The torch lasts eight and a half minutes. Switched off it does not drain. It fades through the last fifth, and when it dies you are caught.
 const BATTERY = 510;
 function battery(dt) {
   if (ending.state === 'drained' && (S.safe || S.pale)) { ending.spare(S); S.on = !!S.pale; }
   if (ending.running) return;
   if (S.pale) return; // the phone is doing the work
-  S.batt = Math.max(0, S.batt - dt / BATTERY * (S.on ? 1 : 0.5)); if (S.batt === 0) { if (S.safe) { S.on = false; S.dip = null; } else ending.drain(S); }
+  if (S.on) S.batt = Math.max(0, S.batt - dt / BATTERY); if (S.batt === 0) { if (S.safe) { S.on = false; S.dip = null; } else ending.drain(S); }
 }
 
 // Put your eye to the gap in the rusted door and the torch goes where you look, and the camera opens up for what is beyond.
@@ -190,17 +190,17 @@ function update(dt) {
     // one glint, a quarter of a second, and only once you are pointing the torch that way
     if (!S.seen && S.on && !S.dip && ((ed < 9.5 && lit > 0.35) || ed < 4)) { S.seen = true; S.glint = S.time; }
     mine.eyeMat.emissiveIntensity = S.seen ? lit * 3.2 : 0;
-    if (S.seen && S.time - S.glint > 0.24) { S.eyesGone = true; mine.eyes.visible = false; startDip(true); ambience.fear = S.time + 16; S.after = S.time + 2.9; S.groan = S.time + 0.8; }
+    if (S.seen && S.time - S.glint > 0.24) { S.eyesGone = true; mine.eyes.visible = false; startDip(true); ambience.fear = S.time + 16; S.after = S.time + 1.4; /* while the light is still out */ S.groan = S.time + 0.8; }
   } else if (S.groan && S.time > S.groan) { S.groan = 0; sound?.groan(eyeP.clone()); }
   else if (S.after && S.time > S.after) { S.after = 0; S.chainV += 0.75; sound?.chain(cp, 1.6); }
 
   if (haunts.log.length !== S.scares) { S.scares = haunts.log.length; if (S.scares) ambience.fear = S.time + 16; }
-  watcher.update(dt, S, map, camera, sound, ending, rescue); rescue.watched = watcher.on; rescue.update(dt, S, sound, ending, camera); hunt.update(dt, S, sound, ending, phone.open && !phone.dead); S.hunted = hunt.on || !!hunt.r;
+  watcher.update(dt, S, map, camera, sound, ending, rescue); S.watched = watcher.on; rescue.watched = watcher.on || watcher.soon; rescue.update(dt, S, sound, ending, camera); hunt.update(dt, S, sound, ending, phone.open && !phone.dead); S.hunted = hunt.on || !!hunt.r;
   dread.update(S, sound, ending); phone.update(dt, S, camera, sound, ending); phone.model.visible = !phone.has && inWing(S.pos);
   haunts.update(dt, S, map, camera, fwd, sound, pools[1], ending);
 
   falls.update(dt, S, fwd, sound, ending); if (falls.woke) { falls.woke = false; hunt.rush(S); ambience.fear = S.time + 23; } if (S.unsure && S.time > S.unsure) { S.unsure = 0; ambience.fear = S.time + 14; }
-  { const seen = haunts.fig.visible || S.hunted || watcher.on || phone.open; knocks.update(S, sound, ending, S.hunted || watcher.on || rescue.near); gifts.update(S, camera, fwd, sound, ending, seen); if (gifts.i !== (S.given ?? 0)) { S.given = gifts.i; ambience.fear = S.time + 12; } glints.update(dt, S, map, camera, sound, ending, seen || lurker.on); lurker.update(dt, S, map, camera, fwd, sound, ending, seen || glints.o.visible && !lurker.on); if (lurker.log.length !== (S.lurks ?? 0)) { S.lurks = lurker.log.length; ambience.fear = S.time + 16; } }
+  { const seen = haunts.fig.visible || S.hunted || watcher.on || phone.open; knocks.update(S, sound, ending, S.hunted || watcher.on || rescue.near, haunts.walking(S) || S.time < (S.walkers ?? 0) || lurker.on || !!hunt.flee); S.knocks = knocks.loud(S); gifts.update(S, camera, fwd, sound, ending, seen); if (gifts.i !== (S.given ?? 0)) { S.given = gifts.i; ambience.fear = S.time + 12; } if (rescue.watched) { glints.next = Math.max(glints.next, S.time + 45); glints.o.visible = false; } glints.update(dt, S, map, camera, sound, ending, seen || lurker.on); lurker.update(dt, S, map, camera, fwd, sound, ending, seen || glints.o.visible && !lurker.on); if (lurker.log.length !== (S.lurks ?? 0)) { S.lurks = lurker.log.length; ambience.fear = S.time + 16; } }
   if (mine.shoe) { const s = mine.shoe, t = S.time; s.userData.y ??= s.position.y; s.position.y = s.userData.y + 0.007 * Math.sin(t * 1.1); s.rotation.x = 0.10 + 0.035 * Math.sin(t * 0.9 + 1); s.rotation.z = 0.05 * Math.sin(t * 0.7); }
 
   seals.update(dt, S, camera, ending); forms.update(dt, S, camera, ending);
