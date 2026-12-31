@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { another, Body } from './body.js';
+import { another, Body, cutOut } from './body.js';
 
 const { clamp, smoothstep, lerp } = THREE.MathUtils, rnd = (a, b) => a + Math.random() * (b - a);
 const FROM = 645, TO = 675, LAST = 765; // about eleven minutes in; not once help is nearly here
@@ -46,16 +46,16 @@ export class Watcher {
       const jerk = Math.exp(-60 * ((t % 11.3) - 7) ** 2); this.q.setFromEuler(this.e.set(0.05 * Math.sin(t * 0.43 + 1) + 0.03 * jerk, 0.07 * Math.sin(t * 0.27), 0.17 * Math.sin(t * 0.36) + 0.05 * Math.sin(t * 0.83 + 2) + 0.07 * jerk)); this.head.quaternion.copy(this.rest).multiply(this.q);
       const chew = 0.5 + 0.5 * Math.sin(t * 0.95 + 1.4 * Math.sin(t * 0.37)); this.mouth(0.97 - 0.62 * chew * chew * (0.78 + 0.22 * Math.sin(t * 0.21 + 1)));
       if (t > this.breath) { this.breath = t + rnd(13, 24); sound?.rasp(P.copy(f.position).setY(1.5), 0.35); }
-      if (S.on && S.level > 0.25) { this.go('flee', S); for (const o of this.body) o.visible = true; this.n = 0; this.v = 0; for (const c of this.cloth) { const b = c.userData.base; if (b.r > 0.02) c.color.copy(b).multiplyScalar(2.2); else c.color.setRGB(0.95, 0.88, 0.78).multiplyScalar(b.r > 0.001 ? 0.07 : 0.03); } sound?.rasp(P.copy(f.position).setY(1.5), 1.3); S.glitch = Math.max(S.glitch, 0.25); }
+      if (S.on && S.level > 0.25) { this.go('flee', S); cutOut(S); for (const o of this.body) o.visible = true; this.n = 0; this.v = 0; for (const c of this.cloth) { const b = c.userData.base; if (b.r > 0.02) c.color.copy(b).multiplyScalar(2.2); else c.color.setRGB(0.95, 0.88, 0.78).multiplyScalar(b.r > 0.001 ? 0.07 : 0.03); } sound?.rasp(P.copy(f.position).setY(1.5), 1.3); S.glitch = Math.max(S.glitch, 0.25); }
       else if (!S.safe || rescue.state !== 'idle') { this.go('leave', S); this.from = this.glow.value; }
       return;
     }
     if (this.state === 'leave') { const k = smoothstep(t, 0, S.safe ? 4 : 0.8); this.glow.value = this.from * (1 - k); f.position.z -= dt * 0.25; if (k === 1) { f.visible = false; this.state = 'done'; } return; }
     // caught in it: a flinch, then round and away down the tunnel
     this.glow.value *= Math.exp(-dt * 5); this.mouth(lerp(0.25, 0.9, clamp(t - 0.5, 0, 1))); if (t < 0.16) return;
-    this.v = Math.min(5.2, this.v + dt * 9); const z = f.position.z - this.v * dt, x = f.position.x + clamp(this.lane(map, z - 0.8) - f.position.x, -1.6 * dt, 1.6 * dt), way = Math.atan2(x - f.position.x, z - f.position.z), turn = smoothstep(t, 0.16, 0.42);
-    f.position.set(x, map.sample(map.floor, x, z) - 0.10 + 0.05 * Math.abs(Math.sin(t * 15)), z); this.moves.pose(t, { run: turn, crouch: 0.12 * turn, step: t * Math.PI / 0.21 }); f.rotation.set(0.04 * turn, lerp(0, way < 0 ? way : way - Math.PI * 2, turn), 0.05 * Math.sin(t * 15));
-    const n = Math.floor((t - 0.16) / 0.21); if (n !== this.n) { this.n = n; sound?.bare(f.position, 1.5); }
+    this.v = Math.min(8.6, this.v + dt * 26); const z = f.position.z - this.v * dt, x = f.position.x + clamp(this.lane(map, z - 0.8) - f.position.x, -2.6 * dt, 2.6 * dt), way = Math.atan2(x - f.position.x, z - f.position.z), turn = smoothstep(t, 0.16, 0.34);
+    f.position.set(x, map.sample(map.floor, x, z) - 0.10 + 0.05 * Math.abs(Math.sin(t * 15)), z); this.moves.pose(t, { run: turn, crouch: 0.12 * turn, step: t * Math.PI / 0.14 }); f.rotation.set(0.04 * turn, lerp(0, way < 0 ? way : way - Math.PI * 2, turn), 0.05 * Math.sin(t * 15));
+    const n = Math.floor((t - 0.16) / 0.14); if (n !== this.n) { this.n = n; sound?.bare(f.position, 1.5); }
     if (z < -15) { f.visible = false; this.state = 'done'; this.log.push(['gone', +S.rec.toFixed(1)]); }
   }
 }

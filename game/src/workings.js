@@ -203,7 +203,7 @@ export function spill(solids, skin) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); const m = new THREE.Mesh(g), map = stain(), d = new THREE.Mesh(new DecalGeometry(m, at, new THREE.Euler(-Math.PI / 2, 0, way), new THREE.Vector3(1.35, 2.7, 0.8)), painted(skin, map, true)); d.name = 'Stain'; d.receiveShadow = true; d.renderOrder = 1; d.userData.map = map; g.dispose(); return d;
 }
 
-const HEARD = 0.25; // how often knocking something over brings her
+const HEARD = 0.10; // how often knocking something over brings her
 const Q = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), V = new THREE.Vector3();
 /** Timber, pipes and machines that have been waiting for someone to brush against them. */
 export class Falls {

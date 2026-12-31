@@ -58,6 +58,9 @@ const D = {}; for (const s of ['L', 'R']) { const A = ARM[s]; D[s] = { up: A.el.
 const HANG = [[0.38, -0.90, -0.20], [0.12, -0.95, 0.28], [0.03, -0.97, 0.20]], FOUR = [[0.42, -0.62, 0.66], [-0.05, -0.93, 0.36], [0.10, -0.55, 0.83]], N = (t, s) => Math.sin(t + s) * 0.5 + Math.sin(t * 2.17 + s * 3.1) * 0.3 + Math.sin(t * 4.31 + s * 7.7) * 0.2;
 
 /** Moves one of her: she breathes, sways, and her fingers will not keep still. */
+/** As she bolts, the light cuts out: you see her turn, then nothing, and when it comes back she is far off or gone. */
+export function cutOut(S) { const d = 0.45 + Math.random() * 0.25; S.dip = { t: 0, steps: [[0, S.level], [0.20, S.level], [0.25, 0.01], [0.25 + d, 0.01], [0.30 + d, 0.7], [0.36 + d, 0.12], [0.46 + d, 1]], deep: true }; S.glitch = Math.max(S.glitch, 0.35); }
+
 export class Body {
   constructor(fig) { this.B = {}; fig.traverse((o) => { if (o.isBone) { this.B[o.name] = o; o.userData.at = o.position.clone(); } }); this.w = V(); this.d = V(); this.e = V(); this.s = Math.random() * 50; }
   aim(o, rest, want, before) { this.d.copy(want); if (before) this.d.applyQuaternion(q1.copy(before).invert()); o.quaternion.setFromUnitVectors(rest, this.d.normalize()); }

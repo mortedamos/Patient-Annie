@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { another, Body } from './body.js';
+import { another, Body, cutOut } from './body.js';
 
 const { clamp, smoothstep: ss, lerp } = THREE.MathUtils, rnd = (a, b) => a + Math.random() * (b - a), V = new THREE.Vector3(), W = new THREE.Vector3(), O = new THREE.Vector3();
 const LONG = 10.5, DEEP = 2.5; // how far you must be able to see, and how much dark must be left behind whatever is there
@@ -87,13 +87,13 @@ export class Lurker {
     const p = V.copy(f.position).setY(f.position.y + 0.8), dist = p.distanceTo(camera.position), lit = p.sub(camera.position).normalize().dot(fwd);
     if (this.state === 'crouch') {
       this.eye.emissiveIntensity = 0.7 * clamp(lit * 9 - 8, 0, 1) * S.level; this.body.pose(this.t, { crouch: 1, stir: 1 }); if (lit > 0.90 && S.level > 0.3) this.seen += dt;
-      if (this.seen > this.hold || (this.seen > 0 && dist < 4.5)) { this.state = 'run'; this.t = 0; this.n = -1; this.from = f.rotation.y; sound?.rasp(p.copy(f.position).setY(1), 0.7); S.glitch = Math.max(S.glitch, 0.2); } else if (this.t > 2.6 && !this.seen) this.end();
+      if (this.seen > this.hold || (this.seen > 0 && dist < 4.5)) { this.state = 'run'; cutOut(S); this.t = 0; this.n = -1; this.from = f.rotation.y; sound?.rasp(p.copy(f.position).setY(1), 0.7); S.glitch = Math.max(S.glitch, 0.2); } else if (this.t > 2.6 && !this.seen) this.end();
       return;
     }
     // away from you, by whichever way is most open
-    const t = this.t; this.v = Math.min(5.4, this.v + dt * 11); let best = -9, way = this.a; for (let i = -7; i <= 7; i++) { const a = this.a + i * 0.16, x = f.position.x - Math.sin(a) * 0.9, z = f.position.z - Math.cos(a) * 0.9, s = Math.min(0.7, map.sample(map.dist, x, z)) - 0.03 * Math.abs(i) - (map.fall[map.idx(x, z)] ? 5 : 0); if (s > best) { best = s; way = a; } }
-    this.a += turn(way - this.a) * Math.min(1, dt * 6); const x = f.position.x - Math.sin(this.a) * this.v * dt, z = f.position.z - Math.cos(this.a) * this.v * dt; if (map.sample(map.dist, x, z) > 0.12) f.position.set(x, map.sample(map.floor, x, z), z);
-    f.rotation.y = this.from + turn(this.a + Math.PI - this.from) * ss(t, 0, 0.28); this.eye.emissiveIntensity = 0; this.step += this.v * dt * 3.4; this.body.pose(t, { crouch: 1 - 0.62 * ss(t, 0, 0.5), run: ss(t, 0.02, 0.3), step: this.step }); const n = Math.floor(this.step / Math.PI); if (n !== this.n) { this.n = n; sound?.bare(f.position, 1.1); }
+    const t = this.t; this.v = Math.min(8.8, this.v + dt * 28); let best = -9, way = this.a; for (let i = -7; i <= 7; i++) { const a = this.a + i * 0.16, x = f.position.x - Math.sin(a) * 0.9, z = f.position.z - Math.cos(a) * 0.9, s = Math.min(0.7, map.sample(map.dist, x, z)) - 0.03 * Math.abs(i) - (map.fall[map.idx(x, z)] ? 5 : 0); if (s > best) { best = s; way = a; } }
+    this.a += turn(way - this.a) * Math.min(1, dt * 10); const x = f.position.x - Math.sin(this.a) * this.v * dt, z = f.position.z - Math.cos(this.a) * this.v * dt; if (map.sample(map.dist, x, z) > 0.12) f.position.set(x, map.sample(map.floor, x, z), z);
+    f.rotation.y = this.from + turn(this.a + Math.PI - this.from) * ss(t, 0, 0.18); this.eye.emissiveIntensity = 0; this.step += this.v * dt * 2.7; this.body.pose(t, { crouch: 1 - 0.62 * ss(t, 0, 0.5), run: ss(t, 0.02, 0.2), step: this.step }); const n = Math.floor(this.step / Math.PI); if (n !== this.n) { this.n = n; sound?.bare(f.position, 1.1); }
     if (t > 2.6 || dist > 17 || (t > 0.5 && map.ray(camera.position, p.copy(f.position).setY(f.position.y + 0.9).sub(camera.position).normalize(), dist) < dist - 0.6)) this.end();
   }
 }

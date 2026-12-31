@@ -24,6 +24,7 @@ import { Forms } from './forms.js';
 import { Gifts } from './gifts.js';
 import { Knocks } from './knocks.js';
 import { BUILD } from './build.js';
+import { Pace, STEPS } from './pace.js';
 
 document.getElementById('build').textContent = `Build ${BUILD.n}  ${BUILD.when}`;
 
@@ -32,7 +33,7 @@ const canvas = $('view'), menu = $('menu'), hud = $('hud'), rec = $('rec'), labe
 const Q = { low: { h: 480, msaa: 0, shadow: 1024, refl: 384, out: 1280 }, medium: { h: 720, msaa: 2, shadow: 2048, refl: 640, out: 1920 }, high: { h: 1080, msaa: 4, shadow: 2048, refl: 960, out: 2560 } }; // out: how wide the finished picture may be
 const saved = (() => { try { return localStorage.getItem('quality'); } catch { return null; } })(); // some browsers block storage
 quality.value = Q[saved] ? saved : isTouch ? 'low' : 'medium';
-let touch = null, squeeze = 1; if (isTouch) document.documentElement.classList.add('touch');
+let touch = null; const pace = new Pace(() => resize(), isTouch); if (isTouch) document.documentElement.classList.add('touch');
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(1); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -71,15 +72,14 @@ const N = (t, s) => Math.sin(t * 1.0 + s) * 0.5 + Math.sin(t * 2.17 + s * 3.1) *
 const clamp = THREE.MathUtils.clamp, damp = THREE.MathUtils.damp;
 
 function resize() {
-  const q = Q[quality.value], a = innerWidth / Math.max(1, innerHeight), h = Math.min(q.h, Math.max(240, innerHeight * devicePixelRatio)) * squeeze, wide = (isTouch ? Math.min(1600, q.out) : q.out) * squeeze, w = Math.round(h * a);
+  const q = Q[quality.value], p = STEPS[pace.step], a = innerWidth / Math.max(1, innerHeight), h = Math.min(q.h, Math.max(240, innerHeight * devicePixelRatio)) * p.size, wide = (isTouch ? Math.min(1600, q.out) : q.out) * p.size, w = Math.round(h * a);
   renderer.setSize(Math.min(innerWidth * devicePixelRatio, wide) | 0, Math.min(innerWidth * devicePixelRatio, wide) / a | 0, false);
-  camera.aspect = a; camera.updateProjectionMatrix(); cam.resize(w, Math.round(h), q.msaa);
-  if (lamp.shadow.mapSize.x !== q.shadow) { lamp.shadow.mapSize.set(q.shadow, q.shadow); lamp.shadow.map?.dispose(); lamp.shadow.map = null; }
-  for (const w of pools) w.every = quality.value === 'high' ? 1 : 2;
-  for (const w of pools) w.getRenderTarget().setSize(q.refl, Math.round(q.refl / a));
+  camera.aspect = a; camera.updateProjectionMatrix(); cam.resize(w, Math.round(h), Math.min(q.msaa, p.msaa)); cam.mist.uniforms.steps.value = p.mist;
+  const sh = Math.min(q.shadow, p.shadow); if (lamp.shadow.mapSize.x !== sh) { lamp.shadow.mapSize.set(sh, sh); lamp.shadow.map?.dispose(); lamp.shadow.map = null; }
+  for (const w of pools) w.getRenderTarget().setSize(Math.round(q.refl * p.refl), Math.round(q.refl * p.refl / a));
 }
 addEventListener('resize', resize);
-quality.onchange = () => { try { localStorage.setItem('quality', quality.value); } catch { /* blocked */ } squeeze = 1; pace.reset(); resize(); if (!S.playing && mine) draw(); };
+quality.onchange = () => { try { localStorage.setItem('quality', quality.value); } catch { /* blocked */ } pace.reset(); resize(); if (!S.playing && mine) draw(); };
 
 /** A weak-battery dip. Levels ease between values and never strobe faster than about 2.5 times a second. */
 function startDip(deep) {
@@ -199,7 +199,7 @@ function update(dt) {
   dread.update(S, sound, ending); phone.update(dt, S, camera, sound, ending); phone.model.visible = !phone.has && inWing(S.pos);
   haunts.update(dt, S, map, camera, fwd, sound, pools[1], ending);
 
-  falls.update(dt, S, fwd, sound, ending); if (falls.woke) { falls.woke = false; hunt.rush(S); ambience.fear = S.time + 14; } if (S.unsure && S.time > S.unsure) { S.unsure = 0; ambience.fear = S.time + 14; }
+  falls.update(dt, S, fwd, sound, ending); if (falls.woke) { falls.woke = false; hunt.rush(S); ambience.fear = S.time + 23; } if (S.unsure && S.time > S.unsure) { S.unsure = 0; ambience.fear = S.time + 14; }
   { const seen = haunts.fig.visible || S.hunted || watcher.on || phone.open; knocks.update(S, sound, ending, S.hunted || watcher.on || rescue.near); gifts.update(S, camera, fwd, sound, ending, seen); if (gifts.i !== (S.given ?? 0)) { S.given = gifts.i; ambience.fear = S.time + 12; } glints.update(dt, S, map, camera, sound, ending, seen || lurker.on); lurker.update(dt, S, map, camera, fwd, sound, ending, seen || glints.o.visible && !lurker.on); if (lurker.log.length !== (S.lurks ?? 0)) { S.lurks = lurker.log.length; ambience.fear = S.time + 16; } }
   if (mine.shoe) { const s = mine.shoe, t = S.time; s.userData.y ??= s.position.y; s.position.y = s.userData.y + 0.007 * Math.sin(t * 1.1); s.rotation.x = 0.10 + 0.035 * Math.sin(t * 0.9 + 1); s.rotation.z = 0.05 * Math.sin(t * 0.7); }
 
@@ -219,17 +219,18 @@ function draw() { cam.mist.uniforms.density.value = 0.040 * (1 - 0.8 * (S.peek ?
 // add ?fps to the address to see how fast it is running, and on which graphics chip
 const meter = new URLSearchParams(location.search).has('fps') && (() => {
   const o = document.createElement('pre'), gl = renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'), chip = String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).replace(/^ANGLE \([^,]*, |\(0x.*$| Direct3D.*$/g, ''); o.id = 'fps'; document.body.append(o); let d = [];
-  return (dt) => { d.push(dt); if (d.length < 60) return; d.sort((p, q) => p - q); o.textContent = `${Math.round(60 / d.reduce((p, q) => p + q, 0))} fps, slowest ${Math.round(d[59] * 1000)} ms\n${quality.value}${squeeze < 1 ? ` at ${Math.round(squeeze * 100)}%` : ''}, ${cam.rt.width}x${cam.rt.height} shown at ${canvas.width}x${canvas.height}\n${chip}`; d = []; };
+  return (dt) => { d.push(dt); if (d.length < 60) return; d.sort((p, q) => p - q); o.textContent = `${Math.round(60 / d.reduce((p, q) => p + q, 0))} fps, slowest ${Math.round(d[59] * 1000)} ms\n${quality.value}${pace.step ? `, lightened ${pace.step} of ${STEPS.length - 1}` : ''}${pace.cap ? `, steady ${Math.round(1 / pace.every / pace.tick)}` : ''}, screen ${Math.round(1 / pace.tick)} Hz\n${cam.rt.width}x${cam.rt.height} shown at ${canvas.width}x${canvas.height}\n${chip}`; d = []; };
 })();
 const pad = (n) => String(Math.floor(n)).padStart(2, '0');
 const tall = matchMedia('(orientation: portrait)');
 let last = 0, shown = '';
 function frame(now) {
   requestAnimationFrame(frame);
-  if (!S.playing) { last = now; return; }
+  if (!S.playing) { pace.rest((now - last) / 1000); last = now; return; }
+  if (!pace.due((now - last) / 1000)) return; // holding an even rate
   if (ending.over) return finish();
   if (touch && tall.matches && !['upright', 'holding'].some((c) => document.documentElement.classList.contains(c))) { last = now; keys.clear(); touch.clear(); return; } // waiting for them to turn it back
-  const dt = (now - last) / 1000; update(Math.min(0.05, dt)); last = now; if (!(phone.open && phone.inhand)) draw(); if (touch) touch.state(S); pace.frame(dt); if (meter) meter(dt);
+  const dt = (now - last) / 1000; update(Math.min(0.05, dt)); last = now; if (!(phone.open && phone.inhand)) draw(); if (touch) touch.state(S); if (!phone.open && !ending.running) pace.frame(dt); if (meter) meter(dt);
   const s = S.rec, tc = `${pad(s / 3600)}:${pad(s / 60 % 60)}:${pad(s % 60)}:${pad(s % 1 * 30)}`; if (tc !== shown) $('tc').textContent = shown = tc;
   const b = Math.min(100, Math.ceil((ending.running && !ending.dead ? Math.max(S.batt, 0.04) : S.batt) * 50) * 2); if (b !== S.shownBatt) { S.shownBatt = b; $('batt').firstElementChild.style.width = b + '%'; $('batt').classList.toggle('low', b <= 14); }
 }
@@ -274,14 +275,6 @@ if (isTouch) {
   const root = document.documentElement.classList; document.getElementById('upright').onclick = () => root.add('upright'); // for apps that never turn
   matchMedia('(orientation: portrait)').addEventListener('change', (e) => { if (e.matches && !root.contains('upright') && !root.contains('holding')) pause(); }); let full = false; document.addEventListener('fullscreenchange', () => { if (full && !document.fullscreenElement) pause(); full = !!document.fullscreenElement; });
 }
-/** A machine that cannot keep up gets a softer picture, a little at a time. If that does not help, something else is holding it back, so it gets its sharpness back. */
-const pace = { d: [], was: 0, stop: false, reset() { this.d = []; this.was = 0; this.stop = false; },
-  frame(dt) {
-    if (dt > 0.25 || this.stop || S.time < 6 || this.d.push(dt) < 120) return;
-    const s = this.d.sort((p, q) => p - q).slice(12, 108), mean = s.reduce((p, q) => p + q, 0) / s.length; this.d = [];
-    if (this.was && mean > this.was * 0.95) { squeeze = this.old; this.stop = true; return resize(); }
-    this.was = 0; if (mean > (isTouch ? 0.036 : 0.0195) && squeeze > 0.6) { this.was = mean; this.old = squeeze; squeeze = Math.max(0.6, squeeze * 0.85); resize(); }
-  } };
 addEventListener('beforeunload', (e) => { if (S.playing) e.preventDefault(); }); // so ask first
 addEventListener('keyup', (e) => keys.delete(e.code));
 

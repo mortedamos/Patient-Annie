@@ -12,18 +12,18 @@ export class Camcorder {
     this.tri = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.tri.frustumCulled = false;
     this.mist = new THREE.ShaderMaterial({
       depthTest: false, depthWrite: false, vertexShader: quad,
-      uniforms: { tNoise: { value: fogNoise() }, tDepth: { value: null }, tShadow: { value: null }, invVP: { value: new THREE.Matrix4() }, shadowM: { value: null }, cam: { value: new THREE.Vector3() }, lp: { value: new THREE.Vector3() }, ld: { value: new THREE.Vector3() }, lc: { value: new THREE.Color() }, li: { value: 0 }, time: { value: 0 }, density: { value: 0.040 }, sunTop: sun.top, sunHit: sun.hit, dust: { value: 1 } },
+      uniforms: { tNoise: { value: fogNoise() }, tDepth: { value: null }, tShadow: { value: null }, invVP: { value: new THREE.Matrix4() }, shadowM: { value: null }, cam: { value: new THREE.Vector3() }, lp: { value: new THREE.Vector3() }, ld: { value: new THREE.Vector3() }, lc: { value: new THREE.Color() }, li: { value: 0 }, time: { value: 0 }, steps: { value: 28 }, density: { value: 0.040 }, sunTop: sun.top, sunHit: sun.hit, dust: { value: 1 } },
       fragmentShader: /* glsl */`
         precision highp sampler2DShadow; precision highp sampler3D; uniform sampler3D tNoise;
-        uniform sampler2D tDepth; uniform sampler2DShadow tShadow; uniform mat4 invVP, shadowM; uniform vec3 cam, lp, ld, lc; uniform vec3 sunTop, sunHit; uniform float li, time, density, dust; varying vec2 vUv;
+        uniform sampler2D tDepth; uniform sampler2DShadow tShadow; uniform mat4 invVP, shadowM; uniform vec3 cam, lp, ld, lc; uniform vec3 sunTop, sunHit; uniform float li, time, density, dust; uniform int steps; varying vec2 vUv;
         float w3(vec3 p){ return texture(tNoise,p).r; }
         float bayer(vec2 p){ ivec2 i=ivec2(mod(p,4.)); int a=i.x^i.y; return (float(((a&1)<<3)|((i.y&1)<<2)|((a&2))|((i.y&2)>>1))+.5)/16.; }
         void main(){
           float z=texture2D(tDepth,vUv).r; vec4 q=invVP*vec4(vUv*2.-1.,z*2.-1.,1.); vec3 e=q.xyz/q.w-cam; float L=min(length(e),16.); vec3 d=normalize(e);
           float j=bayer(gl_FragCoord.xy); // a fixed 4x4 pattern that the blur pass cancels exactly, so nothing flickers
           vec3 sum=vec3(0.); float T=1., prev=0.;
-          for(int i=0;i<28;i++){
-            float s=(float(i)+j)/28.; float t=L*s*s; float dt=max(t-prev,0.); prev=t; vec3 p=cam+d*t;
+          for(int i=0;i<steps;i++){
+            float s=(float(i)+j)/float(steps); float t=L*s*s; float dt=max(t-prev,0.); prev=t; vec3 p=cam+d*t;
             float pool=max(smoothstep(-9.,-12.,p.z)*smoothstep(-19.,-16.,p.z),smoothstep(-29.5,-32.,p.z)*smoothstep(-43.,-39.,p.z));
             vec3 q=p*vec3(.13,.21,.13)+vec3(time*.006,-time*.004,time*.011); float b=w3(q*.6+vec3(0.,time*.003,0.)); // slow banks, folded by a second sample into wisps
             float w=w3(q+vec3(b*.35,-b*.22,b*.28)+vec3(-time*.004,time*.005,0.))*.62+b*.38;

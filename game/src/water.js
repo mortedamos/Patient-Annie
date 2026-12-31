@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 
-const RINGS = 14;
+const RINGS = 14, REACH = 12;
 export function makeWater(box, size) {
   const w = box.max.x - box.min.x, h = box.max.z - box.min.z;
   const shader = {
@@ -48,8 +48,8 @@ export function makeWater(box, size) {
   water.position.set((box.min.x + box.max.x) / 2, box.max.y, (box.min.z + box.max.z) / 2);
   // Reflector clones the uniforms, so keep our own handles
   const U = water.material.uniforms; let next = 0;
-  // the ripples hide it if the reflection is a frame old, and drawing the cave twice every frame is dear
-  const reflect = water.onBeforeRender; let turn = 0; water.every = 1; water.onBeforeRender = (...a) => { if (turn++ % water.every === 0) reflect.apply(water, a); };
+  // drawing the cave twice is dear, so not for water too far off for the light to reach. Every frame when near: skipping frames makes them uneven
+  const reflect = water.onBeforeRender, eye = new THREE.Vector3(); water.onBeforeRender = (...a) => { if (box.distanceToPoint(eye.setFromMatrixPosition(a[2].matrixWorld)) < REACH) reflect.apply(water, a); };
   water.ring = (x, z, amp, now) => { U.rings.value[next].set(x, z, now, amp); next = (next + 1) % RINGS; };
   water.contains = (x, z) => x > box.min.x && x < box.max.x && z > box.min.z && z < box.max.z;
   water.level = box.max.y; water.box = box; water.U = U;
