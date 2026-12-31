@@ -55,6 +55,9 @@ export function weigh(meshes) {
     return id;
   });
   meshes.forEach((o, m) => { const ix = o.geometry.index, s = slot[o.material.name], n = ix ? ix.count : ids[m].length; for (let i = 0; i < n; i++) sum[ids[m][ix ? ix.getX(i) : i] * 3 + s]++; });
+  // and closes the cracks: a corner that two materials share is put in one place
+  const first = new Int32Array(sum.length / 3).fill(-1); ids.forEach((id, m) => { for (const e of id) first[e] = first[e] < 0 || first[e] === m ? m : 99; });
+  meshes.forEach((o, m) => { const p = o.geometry.attributes.position, id = ids[m]; for (let i = 0; i < id.length; i++) if (first[id[i]] === 99) p.setXYZ(i, own[id[i] * 3], own[id[i] * 3 + 1], own[id[i] * 3 + 2]); p.needsUpdate = true; });
   meshes.forEach((o, m) => { const id = ids[m], a = new Float32Array(id.length * 3); for (let i = 0; i < id.length; i++) { const b = id[i] * 3, q = sum[b] + sum[b + 1] + sum[b + 2] || 1; for (let c = 0; c < 3; c++) a[i * 3 + c] = sum[b + c] / q; } o.geometry.setAttribute('ground', new THREE.BufferAttribute(a, 3)); });
 }
 

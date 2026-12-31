@@ -147,7 +147,7 @@ export class WalkMap {
     // the two holes: planks and rails to walk on; beside the trestle nothing, beside the pit rails a long way down
     const fall = this.fall = new Uint8Array(N), over = new Uint8Array(N), deck = new Uint8Array(N); for (const m of zones.strips) each(m, (k) => { deck[k] = 1; }); for (const m of zones.gaps) each(m, (k) => { over[k] = 1; }); for (const m of zones.pits) each(m, (k) => { over[k] = 2; });
     for (let k = 0; k < N; k++) if (over[k]) { if (deck[k]) floor[k] = 0.02; else if (over[k] === 1) floor[k] = -9; else { floor[k] = 0.02; fall[k] = 1; } }
-    const ground = floor.slice(), surf = this.surf = new Uint8Array(N); // 0 bare ground, 1 rock, 2 wood, 3 metal
+    this.deck = deck.map((d, k) => d && over[k] ? 1 : 0); const ground = floor.slice(), surf = this.surf = new Uint8Array(N); // 0 bare ground, 1 rock, 2 wood, 3 metal
     // In the crawl, a low roof is something to get under. Everywhere else, anything below head height is an obstacle.
     const crawl = (k) => { const z = z0 + ((k / W) | 0) * C; return z < CRAWL[0] && z > CRAWL[1]; };
     for (const m of solids) if (!isMud(m)) each(m, (k, y) => {
@@ -155,6 +155,8 @@ export class WalkMap {
       if (ground[k] < -8) return;
       if (rel < 0.32) { if (y > floor[k]) { floor[k] = y; if (rel > 0.012) surf[k] = { Timber: 2, Rust: 3 }[m.material.name] ?? 1; } } else if (rel < 1.2 && !crawl(k)) block[k] = 1; else if (rel < 0.52) block[k] = 1; else if (y < ceil[k]) ceil[k] = y;
     });
+    // mud that stands up like a wall is a wall: 40 cm in the length of a hand is not a floor
+    for (let k = 3 * W; k < N - 3 * W; k++) if (ground[k] > -8) for (const d of [3, -3, 3 * W, -3 * W]) if (ground[k + d] > -8 && ground[k] - ground[k + d] > 0.4) { block[k] = 1; break; }
     for (let k = 0; k < Math.floor((BRINK - z0) / C) * W; k++) if (x0 + (k % W) * C > 7) block[k] = 1;
     for (let z = DOOR[2]; z < DOOR[3]; z += C) for (let x = DOOR[0]; x < DOOR[1]; x += C) block[this.idx(x, z)] = 1;
     // everything not connected to the start is solid
@@ -179,10 +181,13 @@ export class WalkMap {
     const u = (x - this.x0) / this.C - 0.5, v = (z - this.z0) / this.C - 0.5, i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, k = j * this.W + i;
     return (A[k] * (1 - s) + A[k + 1] * s) * (1 - t) + (A[k + this.W] * (1 - s) + A[k + this.W + 1] * s) * t;
   }
+  /** Does this boot come down on something that stands clear of the water? */
+  clear(x, z, level) { let up = 0, all = 0; for (let j = -3; j <= 3; j++) for (let i = -2; i <= 2; i++) { const k = this.idx(x + i * this.C, z + j * this.C); all++; if (this.deck[k] || this.surf[k] && this.raw[k] > level + 0.005) up++; } return up > all * 0.3; }
   /** What a boot lands on: whatever covers a good part of the sole, or the ground of that stretch of the mine. */
   under(x, z, pools) {
     const n = [0, 0, 0, 0]; let all = 0; for (let j = -3; j <= 3; j++) for (let i = -2; i <= 2; i++) { n[this.surf[this.idx(x + i * this.C, z + j * this.C)]]++; all++; }
     const k = n.indexOf(Math.max(n[1], n[2], n[3]), 1); if (n[k] > all * 0.22) return ['', 'rock', 'wood', 'metal'][k];
+    if (this.deck[this.idx(x, z)]) return 'wood'; // out on a bridge, whatever lies below it
     if (z < -23.3 && z > -43 && x > -1) return 'rock'; // natural cave
     return pools.some((w) => { const b = w.box; return x > b.min.x - 1.6 && x < b.max.x + 1.6 && z > b.min.z - 2.2 && z < b.max.z + 2.2; }) ? 'mud' : 'grit';
   }

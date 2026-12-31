@@ -13,6 +13,12 @@ export class Theo {
     this.fig = fig; this.B = {}; this.rest = {}; this.on = false; this.T = 0; this.k = 0; this.work = 0; this.reach = 0; this.look = V(0.3, 2, 3.4); this.gaze = this.look.clone(); this.next = 0; this.side = 0; this.tug = 0;
     // the sky goes back where a sky belongs, with room for him in front of it
     sky.geometry = new THREE.PlaneGeometry(60, 60).rotateX(Math.PI / 2); sky.position.set(0.3, 19, 4.2); sky.rotation.set(0, 0, 0); sky.scale.setScalar(1); sky.frustumCulled = false;
+    // and is only ever seen through the hole: rock is never quite watertight, and a sky this size finds every crack in the mine
+    sky.material.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSky;').replace('#include <project_vertex>', '#include <project_vertex>\nvSky = (modelMatrix * vec4(transformed, 1.)).xyz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSky;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        { vec3 d = vSky - cameraPosition; vec3 h = cameraPosition + d * ((${GROUND.toFixed(2)} - cameraPosition.y) / max(d.y, 1e-3)); if (cameraPosition.y < ${GROUND.toFixed(2)} && distance(h.xz, vec2(${HOLE.x.toFixed(2)}, ${HOLE.z.toFixed(2)})) > 2.2) discard; }`);
+    };
     const m = this.m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }); m.onBeforeCompile = (s) => {
       s.uniforms.tSky = { value: SKY }; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 tSky;').replace('#include <opaque_fragment>', `{
         vec3 up = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz); float nv = abs(dot(normalize(normal), normalize(vViewPosition))), over = .5 + .5 * dot(normalize(normal), up);

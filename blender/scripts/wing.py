@@ -555,6 +555,14 @@ def ware(kind,v,at,turn): # enamelled tin from ware.py, set down so that its low
             if o.type=='MESH': o.data.transform(o.matrix_world); WARE[o.name.split('.')[0]]=o.data
             bpy.data.objects.remove(o)
     o=bpy.data.objects.new(kind,WARE[f'W{kind}_{v}']); scn.collection.objects.link(o); r=turn.to_matrix().to_4x4(); low=min((r@p.co).z for p in o.data.vertices); o.matrix_world=Matrix.Translation((at[0],at[1],at[2]-low))@r
+TINS={}
+def tinned(v,at,turn): # food tins from tins.py
+    if not TINS:
+        n0=set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{ROOT}/props/tins.glb')
+        for o in set(bpy.data.objects)-n0:
+            if o.type=='MESH': o.data.transform(o.matrix_world); TINS[o.name.split('.')[0]]=o.data
+            bpy.data.objects.remove(o)
+    o=bpy.data.objects.new('FoodTin',TINS[f'WTin_{v}']); scn.collection.objects.link(o); r=turn.to_matrix().to_4x4(); low=min((r@p.co).z for p in o.data.vertices); o.matrix_world=Matrix.Translation((at[0],at[1],at[2]-low))@r
 WARE={}
 def m_cabin():
     rubble(CL,16); drips(6,[(1.6,-.7)]); y0=-1.62 # pegs and coats down one side, a table down the other
@@ -574,7 +582,9 @@ def m_cabin():
         dx,dy,a_,b_=((.004,.010,.4,-.5),(-.012,-.014,2.3,2.2),(.010,.006,4.1,.9),(-.004,-.020,5.2,2.5))[i]
         ware('Plate',i%2,(tx+x+dx,ty-.12+dy,tz+.021),Euler((0,0,a_))); ware('Mug',(i+1)%2,(tx+x+.105-dx,ty+.105+dy,tz+.021),Euler((0,0,b_)) if i<3 else (Matrix.Rotation(b_,3,'Z')@Matrix.Rotation(math.radians(93),3,'Y')@Matrix.Rotation(2.0,3,'Z')).to_euler())
     for r,z,zz in((.055,0,.06),(.022,.06,.075),(.040,.075,.13),(.046,.13,.17),(.026,.17,.215)): sweep('Lamp',circ(r,14),[(tx+.02,ty+.12,tz+.02+z),(tx+.02,ty+.12,tz+.02+zz)],RU,.4,smooth=True)
-    for k in range(9): sweep('Tins',circ(.043,12),[(1.9+.10*(k%3)+random.uniform(-.01,.01),1.42,.06+.115*(k//3)),(1.9+.10*(k%3),1.42,.165+.115*(k//3))],RU if k%2 else TIN,.4,.02,smooth=True)
+    for _ in range(243): random.random() # (nor here)
+    for v,x,y,lay,a_ in((0,1.80,1.455,0,2.45),(2,1.905,1.40,0,.6),(1,2.01,1.47,0,2.1),(2,2.105,1.405,0,3.9),(3,2.27,1.42,0,2.35),(1,1.865,1.435,1,2.75),(0,2.06,1.44,1,2.0)): tinned(v,(x,y,.051+lay*.1055),Euler((0,0,a_))) # what was left in the larder: some stacked, one opened
+    for v,x,y,a_,r_ in((0,1.72,1.17,.5,2.2),(2,2.22,1.10,-.9,.7)): tinned(v,(x,y,G(x,y)-.004),(Matrix.Rotation(a_,3,'Z')@Matrix.Rotation(math.radians(90),3,'Y')@Matrix.Rotation(r_,3,'Z')).to_euler()) # and two that rolled off
     bar('Shelf',(1.72,1.42,.03),(2.4,1.42,.03),rect(.12,.02,.004),TI,.003,3); stand(-2.9,0,(0,1),(1,0),mpost(1.85,.07))
 def cast_mud(name,caps,x,y,yaw,z,tall):
     """Somebody under a hand's depth of mud, set against the wall behind them (local +y)."""

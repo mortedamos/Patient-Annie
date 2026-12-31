@@ -139,7 +139,7 @@ function update(dt) {
   S.pos.y = damp(S.pos.y, map.sample(map.floor, S.pos.x, S.pos.z), 12, dt);
   S.eye = damp(S.eye, want, S.time < 4 ? 0.9 : want < 0.95 || prone ? 3.2 : 7, dt);
   const before = Math.floor(S.stride); S.stride += moved / (prone ? 0.36 : run ? 0.92 : 0.70);
-  if (Math.floor(S.stride) !== before) { haunts.step(S); const foot = (Math.floor(S.stride) & 1 ? 1 : -1) * 0.11; S.surface = prone ? 'crawl' : depth > 0.3 ? 'deep' : wading ? 'water' : map.under(S.pos.x + cy * foot, S.pos.z - sy * foot, pools); sound?.step(S.surface, run); if (wading) water.ring(S.pos.x, S.pos.z, 0.34, S.time); }
+  if (Math.floor(S.stride) !== before) { haunts.step(S); const foot = (Math.floor(S.stride) & 1 ? 1 : -1) * 0.11; const fx = S.pos.x + cy * foot, fz = S.pos.z - sy * foot, wet = wading && !map.clear(fx, fz, water.level); S.surface = prone ? 'crawl' : !wet ? map.under(fx, fz, pools) : depth > 0.3 ? 'deep' : 'water'; sound?.step(S.surface, run); if (wet) water.ring(S.pos.x, S.pos.z, 0.34, S.time); }
   ambience.update(dt, S, { prone, run, v, depth }, sound, ending);
   S.wake += moved; if (wading && S.wake > 0.28) { S.wake = 0; water.ring(S.pos.x, S.pos.z, 0.15, S.time); }
 

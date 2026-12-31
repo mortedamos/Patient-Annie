@@ -26,8 +26,12 @@ bank.hard = breaths('breath_heavy', 'highpass=f=160,afftdn=nr=8:nf=-60', [[1.3, 
 
 { const a = load('cough', 'highpass=f=110'); bank.cough = [[0.54, 1.5, -14], [2.2, 3.35, -14], [6.64, 7.75, -17], [4.27, 4.62, -22], [7.82, 8.1, -23]].map(([s, e, db]) => norm(cut(a, s, e, { i: 0.01, o: 0.14 }), db, 1.6)); }
 
-{ const a = load('water_steps', 'highpass=f=130,afftdn=nr=10:nf=-55'); bank.water = [[2.15, 2.75], [3.35, 3.95], [4.55, 5.2], [5.65, 6.3], [7.05, 7.6], [7.95, 8.5], [9.95, 10.6], [11.05, 11.7], [12.15, 12.75]].map(([s, e]) => norm(cut(a, s, e, { i: 0.02, o: 0.12 }), -16, 1.8)); }
-{ const a = load('water_wading', 'highpass=f=90'); bank.deep = [[6.35, 6.95], [10.4, 11.2], [12.3, 13.0], [13.4, 14.2], [14.4, 15.0], [15.4, 16.1], [17.0, 17.6], [18.75, 19.5], [21.4, 22.15], [24.2, 25.1]].map(([s, e]) => norm(cut(a, s, e, { i: 0.03, o: 0.18 }), -16, 1.8)); }
+// Wading. Each clip starts as the boot breaks the surface, so it lands with the step: a short slap in the shallows, a longer, lower push of water
+// where it is deep. adeclick takes out the ticks in the recording, and a soft thud underneath is the foot finding the bottom.
+{ const a = load('water_wading', 'highpass=f=110,adeclick=w=55:o=75:t=3,lowpass=f=7500'), thud = (n, f, d) => { const o = new Float32Array(n); let l = 0, m = 0, s = 7; for (let i = 0; i < n; i++) { s = (s * 16807) % 2147483647; l += (s / 1073741823.5 - 1 - l) * f / 7000; m += (l - m) * f / 7000; o[i] = m * Math.min(1, i / (0.008 * R)) * Math.exp(-i / (d * R)); } return norm(o, -21); };
+  const at = (r, c) => { const n = c.length / r | 0, o = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i * r, k = x | 0; o[i] = c[k] + ((c[k + 1] ?? 0) - c[k]) * (x - k); } return o; };
+  const wet = (s, d, r, f, db) => { const c = norm(at(r, cut(a, s - 0.02, s + d, { i: 0.012, o: d * 0.6 })), db, 2.2), b = thud(c.length, f, 0.05); return norm(c.map((v, i) => v + b[i]), -16, 1.8); };
+  const S = [0.54, 4.84, 6.38, 12.40, 13.45, 14.47, 18.86, 21.50, 24.25]; bank.water = S.map((s) => wet(s, 0.34, 1.12, 260, -16)); bank.deep = S.map((s) => wet(s, 0.62, 0.90, 150, -16)); }
 // The scream. Slowing a recording lowers its pitch and makes the throat behind it sound bigger: 0.75 is about 5 semitones down
 { const fox = load('fox_scream', 'highpass=f=150'), pig = load('pig_scream', 'highpass=f=80');
   const slow = (c, r0, r1 = r0) => { const o = []; let p = 0; while (p < c.length - 1) { const i = p | 0; o.push(c[i] + (c[i + 1] - c[i]) * (p - i)); p += r0 + (r1 - r0) * (p / c.length); } return Float32Array.from(o); };
