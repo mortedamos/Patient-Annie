@@ -1,6 +1,7 @@
 import { FEET } from './audio.js'; // the steps behind you stay in proportion to yours
 import { inWing } from './workings.js';
 import * as THREE from 'three';
+import { another, Body } from './body.js';
 
 const { clamp, smoothstep, lerp } = THREE.MathUtils;
 // Where something walks behind you (along the tunnel), and on what
@@ -11,7 +12,7 @@ const RUN = [new THREE.Vector3(12.0, 0, -53.75), new THREE.Vector3(8.4, 0, -54.3
 /** What the stalker does before the shaft. Everything here happens once, and stops for good when the ending begins. */
 export class Haunts {
   constructor(mine) {
-    this.fig = mine.caged.clone(); this.eye = mine.eyeShine.clone(); this.looks = new Map(); // its own materials, so nothing here can alter the figure in the ending
+    this.fig = another(mine.caged); this.body = new Body(this.fig); this.eye = mine.eyeShine.clone(); this.looks = new Map(); // its own materials, so nothing here can alter the figure in the ending
     this.fig.traverse((o) => { if (!o.isMesh) return; const m = o.material; if (!this.looks.has(m)) this.looks.set(m, m === mine.eyeShine ? this.eye : Object.assign(m.clone(), { userData: { base: m.color.clone() } })); o.material = this.looks.get(m); });
     this.fig.visible = false; this.queue = []; this.path = []; this.trails = TRAILS.map((t) => ({ ...t, steps: 0, echoes: 0, done: false }));
     this.slot = { state: 'wait', seen: 0 }; this.drum = { state: 'wait', t: 0 }; this.v = new THREE.Vector3(); this.log = [];
@@ -60,7 +61,7 @@ export class Haunts {
       if (h.seen > 0.12) { h.state = 'blink'; h.t = 0; S.dip = { t: 0, steps: [[0, S.level], [0.09, 0.02], [0.24, 0.02], [0.27, 1], [0.33, 1], [0.37, 0.02], [0.85, 0.02], [1.35, 1]], deep: true }; S.glitch = Math.max(S.glitch, 0.35); f.position.copy(SLOT); this.tone(0.20, 6); }
       return;
     }
-    h.t += dt; this.face(S); this.show(h.t > 0.12 && h.t < 0.38); this.eye.emissiveIntensity = 2.4 * S.level;
+    h.t += dt; this.face(S); this.body.pose(h.t * 2.4, { stir: 1.8, jolt: smoothstep(h.t, 0.19, 0.42) }); this.show(h.t > 0.12 && h.t < 0.38); this.eye.emissiveIntensity = 2.4 * S.level;
     if (h.t > 0.38) this.leave(S, sound, pool, 'seen');
   }
   leave(S, sound, pool, how) { this.slot.state = 'done'; this.show(false); this.note('slot ' + how, S); for (let i = 0; i < 3; i++) this.queue.push({ at: S.time + 0.15 + i * 0.75, kind: 'deep', g: 0.8 - i * 0.18, p: new THREE.Vector3(SLOT.x + 0.35 * i, -0.35, SLOT.z - 0.8 * i) }); }
@@ -78,6 +79,7 @@ export class Haunts {
     h.t += dt; const T = 0.85, k = clamp(h.t / T, 0, 1), e = k * k * (3 - 2 * k), n = Math.floor(h.t / 0.19);
     f.position.lerpVectors(RUN[0], RUN[1], e); f.position.y = map.sample(map.floor, f.position.x, f.position.z) - 0.06 + 0.035 * Math.abs(Math.sin(h.t * 16.5));
     f.rotation.y = lerp(-Math.PI / 2, -0.5, smoothstep(k, 0.75, 1)); this.eye.emissiveIntensity = 0;
+    this.body.pose(h.t, { run: 1, crouch: 0.15, step: h.t * Math.PI / 0.19 });
     if (n !== h.n && k < 1) { h.n = n; sound?.bare(f.position, 0.9); }
     if (!h.dim && h.t > T - 0.32) { h.dim = true; this.dim(S, 0.05, 0.30); }
     if (h.t > T + 0.10) { h.state = 'done'; this.show(false); }

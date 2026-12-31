@@ -233,27 +233,3 @@ export class Falls {
     }
   }
 }
-
-/** Eyes, anywhere: a pair of glints at the edge of the beam, a quarter of a second, then nothing there. */
-const DEEP = 2.5, W = new THREE.Vector3();
-export class Glints {
-  constructor(eyes) { this.o = eyes.clone(); this.m = new THREE.MeshBasicMaterial({ color: 0xd9ecff }); this.o.traverse((q) => { if (q.isMesh) { q.material = this.m; q.castShadow = q.receiveShadow = false; } }); this.o.visible = false; this.next = rnd(35, 60); this.log = []; }
-  place(S, map, camera, hall) {
-    for (let n = 0; n < 60; n++) {
-      const a = S.yaw + (hall ? rnd(0, 0.34) : rnd(0.10, 0.42)) * (Math.random() < 0.5 ? -1 : 1), d = rnd(4.5, 10), x = camera.position.x - Math.sin(a) * d, z = camera.position.z - Math.cos(a) * d, k = map.idx(x, z), y = map.floor[k] + rnd(0.45, 1.85);
-      if (map.dist[k] < 0.35 || y > map.ceil[k] - 0.12) continue;
-      V.set(x, y, z).sub(camera.position).normalize(); if (this.clear(map, camera.position, d) < d + DEEP) continue; // only where the dark goes on behind them, never against rock
-      this.o.position.set(x, y, z); this.o.lookAt(camera.position); this.o.rotateZ(rnd(-0.25, 0.25)); return d;
-    }
-    return 0;
-  }
-  /** How far you could see that way, past the eyes and to each side of them. */
-  clear(map, from, d) { let far = 99; for (const s of [0, -0.3, 0.3]) far = Math.min(far, map.ray(from, W.set(V.x * d - V.z * s, V.y * d, V.z * d + V.x * s).normalize(), d + DEEP + 0.1)); return far; }
-  update(dt, S, map, camera, sound, ending, busy, mods) {
-    const hall = inTunnel(S.pos, mods); if (hall && !this.hall && Math.random() < 0.35) this.next = Math.min(this.next, S.time + rnd(1.5, 7)); this.hall = hall; // now and then a tunnel has something in it; mostly it does not
-    if (this.o.visible) { this.t += dt; if (this.t > this.life || ending.running) { this.o.visible = false; if (Math.random() < 0.4) sound?.hit(sound.at(this.o.position, 1.2), 'pat', 0.7); } return; }
-    if (ending.running || S.time < this.next || busy || S.dip || S.level < 0.6 || !S.eyesGone && S.pos.z > -21) return;
-    const d = this.place(S, map, camera, hall); if (!d) { this.next = S.time + 0.7; return; }
-    this.o.visible = true; this.t = 0; this.life = rnd(0.18, 0.28); this.m.color.setHex(0xd9ecff).multiplyScalar(0.55 * S.level); this.next = S.time + (hall ? rnd(25, 60) : rnd(40, 90)); this.log.push([+S.time.toFixed(1), +d.toFixed(1), hall ? 'tunnel' : 'open']);
-  }
-}

@@ -137,3 +137,4 @@ body:has(#phone:not([hidden])) #tcrouch { visibility: hidden; }
 @media (max-width: 900px) { #slots { grid-template-columns: repeat(2, max-content); } }
 @media (max-height: 480px) { #end { gap: 9px; } #slots { font-size: 13px; gap: 3px 24px; } #end #which { font-size: 17px; } }
 @media (max-width: 520px) { #slots { grid-template-columns: max-content; } }
+#fps { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); margin: 0; font: 13px/1.4 monospace; text-align: center; color: #cfe; text-shadow: 0 0 3px #000; pointer-events: none; z-index: 9; }

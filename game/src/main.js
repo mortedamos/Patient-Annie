@@ -10,7 +10,9 @@ import { Haunts } from './haunts.js';
 import { Ambience } from './ambience.js';
 import { Dread } from './dread.js';
 import { Hunt } from './hunt.js';
-import { Falls, Glints, inWing } from './workings.js';
+import { Falls, inWing } from './workings.js';
+import { Glints, Lurker, longViews } from './sight.js';
+import { chop, warm } from './chop.js';
 import { makeMotes, makeSift, makeBreath } from './air.js';
 import { Rescue } from './rescue.js';
 import { ENDINGS, found, reached, record } from './endings.js';
@@ -24,7 +26,7 @@ document.getElementById('build').textContent = `Build ${BUILD.n}  ${BUILD.when}`
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view'), menu = $('menu'), hud = $('hud'), rec = $('rec'), label = $('reclabel'), quality = $('quality');
-const Q = { low: { h: 480, msaa: 0, shadow: 1024, refl: 384 }, medium: { h: 720, msaa: 4, shadow: 2048, refl: 640 }, high: { h: 1080, msaa: 4, shadow: 2048, refl: 960 } };
+const Q = { low: { h: 480, msaa: 0, shadow: 1024, refl: 384, out: 1280 }, medium: { h: 720, msaa: 2, shadow: 2048, refl: 640, out: 1920 }, high: { h: 1080, msaa: 4, shadow: 2048, refl: 960, out: 2560 } }; // out: how wide the finished picture may be
 const saved = (() => { try { return localStorage.getItem('quality'); } catch { return null; } })(); // some browsers block storage
 quality.value = Q[saved] ? saved : isTouch ? 'low' : 'medium';
 let touch = null, squeeze = 1; if (isTouch) document.documentElement.classList.add('touch');
@@ -58,7 +60,7 @@ let pitRoom;
 const cam = new Camcorder(renderer, scene, camera, lamp);
 
 let sift = null, rescue, phone, watcher;
-let mine, map, pools = [], chains, ending, haunts, falls, glints, seals, sound, dripMeshes = [];
+let mine, map, pools = [], chains, ending, haunts, falls, glints, lurker, seals, sound, dripMeshes = [];
 const hunt = new Hunt(), dread = new Dread(), ambience = new Ambience(), motes = makeMotes(sun), breath = makeBreath(); scene.add(motes, breath);
 const S = { playing: false, time: 0, rec: 0, yaw: 0, pitch: 0, vel: new THREE.Vector2(), pos: new THREE.Vector3(), eye: 1.62, stride: 0, on: true, level: 1, dip: null, nextDip: 7, breath: 0, exposure: 0.6, kick: 0, batt: 1, crouch: false, water: -99, glitch: 0, seen: false, eyesGone: false, chainA: 0, chainV: 0, wake: 0, lyaw: 0, lpitch: 0 };
 const keys = new Set();
@@ -66,14 +68,15 @@ const N = (t, s) => Math.sin(t * 1.0 + s) * 0.5 + Math.sin(t * 2.17 + s * 3.1) *
 const clamp = THREE.MathUtils.clamp, damp = THREE.MathUtils.damp;
 
 function resize() {
-  const q = Q[quality.value], a = innerWidth / Math.max(1, innerHeight), h = Math.min(q.h, Math.max(240, innerHeight * devicePixelRatio)) * squeeze, wide = isTouch ? 1600 : 2560, w = Math.round(h * a);
+  const q = Q[quality.value], a = innerWidth / Math.max(1, innerHeight), h = Math.min(q.h, Math.max(240, innerHeight * devicePixelRatio)) * squeeze, wide = (isTouch ? Math.min(1600, q.out) : q.out) * squeeze, w = Math.round(h * a);
   renderer.setSize(Math.min(innerWidth * devicePixelRatio, wide) | 0, Math.min(innerWidth * devicePixelRatio, wide) / a | 0, false);
   camera.aspect = a; camera.updateProjectionMatrix(); cam.resize(w, Math.round(h), q.msaa);
   if (lamp.shadow.mapSize.x !== q.shadow) { lamp.shadow.mapSize.set(q.shadow, q.shadow); lamp.shadow.map?.dispose(); lamp.shadow.map = null; }
+  for (const w of pools) w.every = quality.value === 'high' ? 1 : 2;
   for (const w of pools) w.getRenderTarget().setSize(q.refl, Math.round(q.refl / a));
 }
 addEventListener('resize', resize);
-quality.onchange = () => { try { localStorage.setItem('quality', quality.value); } catch { /* blocked */ } resize(); if (!S.playing && mine) draw(); };
+quality.onchange = () => { try { localStorage.setItem('quality', quality.value); } catch { /* blocked */ } squeeze = 1; pace.reset(); resize(); if (!S.playing && mine) draw(); };
 
 /** A weak-battery dip. Levels ease between values and never strobe faster than about 2.5 times a second. */
 function startDip(deep) {
@@ -194,14 +197,14 @@ function update(dt) {
   haunts.update(dt, S, map, camera, fwd, sound, pools[1], ending);
 
   falls.update(dt, S, fwd, sound, ending); if (S.unsure && S.time > S.unsure) { S.unsure = 0; ambience.fear = S.time + 14; }
-  glints.update(dt, S, map, camera, sound, ending, haunts.fig.visible || hunt.on, mine.modules);
+  { const seen = haunts.fig.visible || hunt.on || watcher.on || phone.open; glints.update(dt, S, map, camera, sound, ending, seen || lurker.on); lurker.update(dt, S, map, camera, fwd, sound, ending, seen || glints.o.visible && !lurker.on); if (lurker.log.length !== (S.lurks ?? 0)) { S.lurks = lurker.log.length; ambience.fear = S.time + 16; } }
   if (mine.shoe) { const s = mine.shoe, t = S.time; s.userData.y ??= s.position.y; s.position.y = s.userData.y + 0.007 * Math.sin(t * 1.1); s.rotation.x = 0.10 + 0.035 * Math.sin(t * 0.9 + 1); s.rotation.z = 0.05 * Math.sin(t * 0.7); }
 
   seals.update(dt, S, camera, ending);
 
   // the chamber
   const wg = inWing(S.pos); if (!wg) chains.update(dt, S, camera, fwd, sound, pools[1]);
-  const z = S.pos.z, px = S.pos.x, deep = z < -19 && z > -51 && (!wg || px > 4.5); for (const o of mine.near) o.visible = z > -31.5 && !wg; for (const o of mine.wings) o.visible = wg || (z < (o.name === "Wing" ? -28 : -36) && z > (o.name === "Wing" ? -62 : -51)); for (const o of mine.modules) o.visible = (wg || z < -38 && z > -47) && Math.hypot(px - o.position.x, z - o.position.z) < 15; pools[2].visible = pitRoom.visible && Math.hypot(px - pitRoom.position.x, z - pitRoom.position.z) < 9; for (const o of mine.far) o.visible = deep; for (const o of mine.works) o.visible = z < -29 && (!wg || px > 2.5); chains.group.visible = pools[1].visible = z < -23.5 && z > -51 && (!wg || px > 6.5); mine.kibble.visible = chains.group.visible; pools[0].visible = z > -24.5 && !wg;
+  const z = S.pos.z, px = S.pos.x, deep = z < -7 && z > -51 && (!wg || px > 4.5); for (const o of mine.near) o.visible = z > -36 && !wg; for (const o of mine.wings) o.visible = wg || (z < (o.name === "Wing" ? -28 : -36) && z > (o.name === "Wing" ? -62 : -51)); for (const o of mine.modules) o.visible = (wg || z < -38 && z > -47) && Math.hypot(px - o.position.x, z - o.position.z) < 15; pools[2].visible = pitRoom.visible && Math.hypot(px - pitRoom.position.x, z - pitRoom.position.z) < 9; for (const o of mine.far) o.visible = deep; for (const o of mine.works) o.visible = z < -27 && (!wg || px > 2.5); chains.group.visible = pools[1].visible = z < -21 && z > -51 && (!wg || px > 6.5); mine.kibble.visible = chains.group.visible; pools[0].visible = z > -24.5 && !wg;
   for (const { U } of pools) { U.time.value = S.time; U.lp.value.copy(lamp.position); U.ld.value.copy(fwd); U.li.value = lamp.intensity; U.lc.value.copy(lamp.color); }
   { const U = motes.U; U.time.value = S.time; U.eye.value.copy(camera.position); U.lp.value.copy(lamp.position); U.ld.value.copy(fwd); U.li.value = lamp.intensity; U.lc.value.copy(lamp.color); U.px.value = cam.rt.height * 0.77; }
   { const U = breath.U; breath.step(dt, camera, fwd, ending.running ? 0 : ambience.out(S.time)); U.lp.value.copy(lamp.position); U.ld.value.copy(fwd); U.li.value = lamp.intensity; U.lc.value.copy(lamp.color); U.day.value = rescue?.near ? 1 : 0; }
@@ -210,6 +213,11 @@ function update(dt) {
 }
 function draw() { cam.mist.uniforms.density.value = 0.040 * (1 - 0.8 * (S.peek ?? 0)); cam.mist.uniforms.dust.value = 0.22 + 0.95 * Math.exp(-S.rec / 24) + 0.8 * falls.puff ** 2 + (ending.fell && ending.t > ending.hits ? 2.6 : 0); cam.render(S.time, S.exposure, S.glitch); }
 
+// add ?fps to the address to see how fast it is running, and on which graphics chip
+const meter = new URLSearchParams(location.search).has('fps') && (() => {
+  const o = document.createElement('pre'), gl = renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'), chip = String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).replace(/^ANGLE \([^,]*, |\(0x.*$| Direct3D.*$/g, ''); o.id = 'fps'; document.body.append(o); let d = [];
+  return (dt) => { d.push(dt); if (d.length < 60) return; d.sort((p, q) => p - q); o.textContent = `${Math.round(60 / d.reduce((p, q) => p + q, 0))} fps, slowest ${Math.round(d[59] * 1000)} ms\n${quality.value}${squeeze < 1 ? ` at ${Math.round(squeeze * 100)}%` : ''}, ${cam.rt.width}x${cam.rt.height} shown at ${canvas.width}x${canvas.height}\n${chip}`; d = []; };
+})();
 const pad = (n) => String(Math.floor(n)).padStart(2, '0');
 const tall = matchMedia('(orientation: portrait)');
 let last = 0, shown = '';
@@ -218,7 +226,7 @@ function frame(now) {
   if (!S.playing) { last = now; return; }
   if (ending.over) return finish();
   if (touch && tall.matches && !['upright', 'holding'].some((c) => document.documentElement.classList.contains(c))) { last = now; keys.clear(); touch.clear(); return; } // waiting for them to turn it back
-  const dt = (now - last) / 1000; update(Math.min(0.05, dt)); last = now; if (!(phone.open && phone.inhand)) draw(); if (touch) { touch.state(S); if (dt < 0.5) ease(dt); }
+  const dt = (now - last) / 1000; update(Math.min(0.05, dt)); last = now; if (!(phone.open && phone.inhand)) draw(); if (touch) touch.state(S); pace.frame(dt); if (meter) meter(dt);
   const s = S.rec, tc = `${pad(s / 3600)}:${pad(s / 60 % 60)}:${pad(s % 60)}:${pad(s % 1 * 30)}`; if (tc !== shown) $('tc').textContent = shown = tc;
   const b = Math.min(100, Math.ceil((ending.running && !ending.dead ? Math.max(S.batt, 0.04) : S.batt) * 50) * 2); if (b !== S.shownBatt) { S.shownBatt = b; $('batt').firstElementChild.style.width = b + '%'; $('batt').classList.toggle('low', b <= 14); }
 }
@@ -263,9 +271,14 @@ if (isTouch) {
   const root = document.documentElement.classList; document.getElementById('upright').onclick = () => root.add('upright'); // for apps that never turn
   matchMedia('(orientation: portrait)').addEventListener('change', (e) => { if (e.matches && !root.contains('upright') && !root.contains('holding')) pause(); }); let full = false; document.addEventListener('fullscreenchange', () => { if (full && !document.fullscreenElement) pause(); full = !!document.fullscreenElement; });
 }
-/** A phone that cannot keep up gets a softer picture, a little at a time. */
-let slow = 0, seen = 0;
-function ease(dt) { slow += dt; if (++seen < 90) return; const mean = slow / seen; slow = seen = 0; if (mean > 0.036 && squeeze > 0.6) { squeeze = Math.max(0.6, squeeze * 0.85); resize(); } }
+/** A machine that cannot keep up gets a softer picture, a little at a time. If that does not help, something else is holding it back, so it gets its sharpness back. */
+const pace = { d: [], was: 0, stop: false, reset() { this.d = []; this.was = 0; this.stop = false; },
+  frame(dt) {
+    if (dt > 0.25 || this.stop || S.time < 6 || this.d.push(dt) < 120) return;
+    const s = this.d.sort((p, q) => p - q).slice(12, 108), mean = s.reduce((p, q) => p + q, 0) / s.length; this.d = [];
+    if (this.was && mean > this.was * 0.95) { squeeze = this.old; this.stop = true; return resize(); }
+    this.was = 0; if (mean > (isTouch ? 0.036 : 0.0195) && squeeze > 0.6) { this.was = mean; this.old = squeeze; squeeze = Math.max(0.6, squeeze * 0.85); resize(); }
+  } };
 addEventListener('beforeunload', (e) => { if (S.playing) e.preventDefault(); }); // so ask first
 addEventListener('keyup', (e) => keys.delete(e.code));
 
@@ -274,7 +287,7 @@ addEventListener('keyup', (e) => keys.delete(e.code));
   const voices = loadClips(); voices.catch(() => {}); // reported where it is awaited
   mine = await loadMine(renderer, (p) => { label.textContent = `Loading ${Math.round(p * 100)}%`; }); pitRoom = mine.modules.find((m) => m.name === 'Mod_pit');
   label.textContent = 'Preparing'; await new Promise((r) => setTimeout(r, 30)); await voices; sound = new Sound(); // built now, so pressing Record does not stall; browsers keep it silent until then
-  map = new WalkMap(mine.solids, mine.start, mine.zones); seals = new Seals(mine, map); falls = new Falls(mine.root); glints = new Glints(mine.eyes); scene.add(glints.o);
+  map = new WalkMap(mine.solids, mine.start, mine.zones); seals = new Seals(mine, map); falls = new Falls(mine.root); const views = longViews(map); glints = new Glints(views); lurker = new Lurker(mine, views); scene.add(lurker.fig); scene.add(glints.o);
   mine.links = mine.chain.children.slice().sort((a, b) => b.position.y - a.position.y);
   mine.eyeMat = mine.eyes.children[0].material; scene.add(mine.root);
   pools = mine.pools.map((b) => makeWater(b, Q[quality.value].refl)); scene.add(...pools);
@@ -284,9 +297,9 @@ addEventListener('keyup', (e) => keys.delete(e.code));
   const g = new THREE.SphereGeometry(0.006, 6, 6).scale(0.6, 3, 0.6), m = new THREE.MeshStandardMaterial({ color: 0x9fb0b4, roughness: 0.1 });
   dripMeshes = mine.drips.map((p) => { const f = map.sample(map.floor, p.x, p.z), pool = poolAt(p.x, p.z), wet = !!pool && f < pool.level, mesh = new THREE.Mesh(g, m); scene.add(mesh); return { p, m: mesh, wet, pool, ground: wet ? pool.level : f, fall: -1, every: 1.8 + Math.random() * 5, wait: Math.random() * 3 }; });
   S.pos.set(mine.start.x, map.sample(map.floor, mine.start.x, mine.start.z), mine.start.z); sift = makeSift(S.pos, sun.hit.value); sift.at = S.pos.clone(); scene.add(sift);
-  resize(); ending.show(true); haunts.show(watcher.fig.visible = true); rescue.rope.visible = rescue.eyes.visible = true; await renderer.compileAsync(scene, camera); for (const k of ['map', 'roughnessMap', 'normalMap']) renderer.initTexture(mine.wall.material[k]); renderer.initTexture(beams[1]); for (const t of mine.tags) renderer.initTexture(t.userData.map); update(0.016); draw(); ending.show(false); haunts.show(watcher.fig.visible = false); rescue.rope.visible = rescue.eyes.visible = false; S.rec = 0; draw(); draw();
+  chop(scene); resize(); ending.show(true); haunts.show(watcher.fig.visible = lurker.fig.visible = true); rescue.rope.visible = rescue.eyes.visible = true; await renderer.compileAsync(scene, camera); for (const k of ['map', 'roughnessMap', 'normalMap']) renderer.initTexture(mine.wall.material[k]); renderer.initTexture(beams[1]); for (const t of mine.tags) renderer.initTexture(t.userData.map); update(0.016); warm(scene, draw); ending.show(false); haunts.show(watcher.fig.visible = lurker.fig.visible = false); rescue.rope.visible = rescue.eyes.visible = false; S.rec = 0; draw(); draw();
   $('date').textContent = new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }).toUpperCase();
   S.eye = 0.40; ambience.low = true; ambience.ready = true; S.yaw = S.lyaw = 0.10; S.pitch = S.lpitch = 0.16; S.time = 0; S.nextDip = 9;
   label.textContent = 'Record'; rec.disabled = false; requestAnimationFrame(frame);
-  if (import.meta.env.DEV) window.__mine = { seals, watcher, title, breath, phone, touch, rescue, falls, glints, inWing, hunt, dread, ambience, Sound, motes, S, map, mine, pools, chains, ending, haunts, update, draw, renderer, scene, camera, lamp, cam, keys, startDip }, import('./devwalk.js').then((d) => { window.__mine.walk = d.walker(window.__mine); });
+  if (import.meta.env.DEV) window.__mine = { seals, watcher, title, breath, phone, touch, rescue, falls, glints, lurker, longViews, pace, inWing, hunt, dread, ambience, Sound, motes, S, map, mine, pools, chains, ending, haunts, update, draw, renderer, scene, camera, lamp, cam, keys, startDip }, import('./devwalk.js').then((d) => { window.__mine.walk = d.walker(window.__mine); });
 })().catch((e) => { console.error(e); label.textContent = 'Could not load the mine'; });

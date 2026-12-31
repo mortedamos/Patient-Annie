@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Body } from './body.js';
 
 const { clamp, smoothstep, lerp } = THREE.MathUtils;
 const HEAD = new THREE.Vector3(0.02, 1.70, 0.24); // where the face is in the close figure
@@ -62,6 +63,7 @@ export class Ending {
     } else if (this.state === 'glimpse') { // about a third of a second of him
       this.once('swap', t > 0.11, () => { if (sheet) sheet.visible = false; caged.visible = true; });
       eyeShine.emissiveIntensity = 1.6 * torchOn(GATE) * this.level();
+      if (caged.visible) (this.body ??= new Body(caged)).pose(t * 2.2, { grip: true, stir: 1.7, jolt: smoothstep(t, 0.18, 0.56) }); // never still, even for a split second
       if (t > 0.56) { this.go('dark'); caged.visible = false; eyeShine.emissiveIntensity = 0; S.glitch = 0.6; }
     } else if (this.state === 'dark') {
       this.once('rasp', t > 0.7, () => sound?.rasp(GATE, 0.9)); this.once('strain', t > 1.5, () => sound?.creak(GATE, 2.4)); this.once('strain2', t > 2.2, () => sound?.chain(GATE, 1.3));

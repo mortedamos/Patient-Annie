@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { shuffle, weigh, ground, graffiti, spray, spill, carry } from './workings.js';
+import { rig } from './body.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
 /** Daylight that falls down the shaft. It is added to the rock directly, so it needs no extra light or shadow map. */
@@ -47,7 +48,7 @@ export async function loadMine(renderer, onProgress) {
     if (m.name === 'Enamel') m.color.setRGB(0.66, 0.64, 0.59); // or the torch bleaches the dirt off it
     if (m.name === 'Eyes') { o.castShadow = false; o.material.color.set(0); }
   });
-  const pools = ['Water', 'DeepWater', 'PitWater'].map((n) => { const w = root.getObjectByName(n), b = new THREE.Box3().setFromObject(w); w.removeFromParent(); return b; });
+  const pools = ['Water', 'DeepWater', 'PitWater'].map((n) => { const w = root.getObjectByName(n), b = new THREE.Box3().setFromObject(w); w.removeFromParent(); if (n === 'DeepWater') { b.min.x = 1.2; b.max.x = 15; b.min.z = -41; b.max.z = -29; } return b; }); // the chamber floor dips below the water a good way past the sheet that was modelled, so run it on into the rock
   const hung = [], drips = [];
   root.traverse((o) => { if (o.name.startsWith('DChain_')) hung.push(o); if (/^[CDW]?Drip_/.test(o.name)) drips.push(o.getWorldPosition(new THREE.Vector3())); });
   const pick = (re) => root.children.filter((o) => re.test(o.name));
@@ -74,7 +75,7 @@ export async function loadMine(renderer, onProgress) {
   // the figure: cloth and hair swallow the light, skin barely returns any, the eyes shine only when the torch finds them
   const eyeShine = new THREE.MeshStandardMaterial({ color: 0, emissive: 0xd9ecff, emissiveIntensity: 0, roughness: 0.4 });
   const looks = { Shroud: new THREE.MeshLambertMaterial({ color: 0x050504, side: THREE.DoubleSide }), Hair: new THREE.MeshLambertMaterial({ color: 0x020202, side: THREE.DoubleSide }), Skin: new THREE.MeshStandardMaterial({ color: 0x4b3f33, roughness: 0.72, side: THREE.DoubleSide }), StalkerEye: eyeShine };
-  stalker.traverse((o) => { if (o.isMesh) { o.material = looks[o.material.name]; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } });
+  stalker.traverse((o) => { if (o.isMesh) { o.userData.kind = o.material.name; o.material = looks[o.material.name]; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } });
   const caged = stalker.getObjectByName('StalkerCage'), old = stalker.getObjectByName('StalkerClose'), close = new THREE.Group(); old.parent.add(close); old.removeFromParent();
   // the face: up close it is all there is of him. Its jaw is a morph target, 0 wide open and 1 shut
   const jaws = [], mood = [], balls = [], eyeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, emissive: 0xd9ecff }); Object.defineProperty(eyeMat, 'emissiveIntensity', { get: () => eyeShine.emissiveIntensity * 0.16, set() {} });
@@ -88,7 +89,7 @@ export async function loadMine(renderer, onProgress) {
       if (!o.isMesh || (o.material !== looks.Skin && o.material !== looks.Hair)) return; const g = o.geometry, p = g.attributes.position, m = inv.clone().multiply(o.matrixWorld), keep = [], top = o.material === looks.Skin ? 1.60 : 1.74;
       const gone = (i) => { at.fromBufferAttribute(p, i).applyMatrix4(m); return Math.abs(at.x) < 0.17 && at.y > top && at.z < 0.30; };
       for (let i = 0; i < g.index.count; i += 3) { const k = [g.index.getX(i), g.index.getX(i + 1), g.index.getX(i + 2)]; if (!k.some(gone)) keep.push(...k); } g.setIndex(keep);
-    }); }
+    }); rig(caged, h); }
   const day = new Map(); root.traverse((o) => {
     if (!o.isMesh) return;
     if (o.material.name === 'Sky') { o.material = new THREE.MeshBasicMaterial({ color: new THREE.Color(5.2, 6.0, 6.6) }); o.castShadow = false; return; }
