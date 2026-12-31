@@ -142,7 +142,9 @@ export async function graffiti(aniso, base) {
   const patch = ({ g, at, t }) => { const im = at.code ? null : got.get(g.f), ink = pick(at.code ? [PALE[0]] : [DARK[0], DARK[0], RED[0], PALE[0]]), s = at.code ? rnd(0.95, 1.1) : Math.min(rnd(0.85, 1.1), 1040 / im.width), w = 1240, h = 820, k = 0.7, [c, q] = sheet(w * k, h * k); p = q; p.scale(k, k); if (Math.random() < 0.5) lay(marks[0], w / 2, h / 2, 0.9, 0, ink, 0.4);
     if (at.code) { const tilt = rnd(-0.12, 0.12), adv = g.map((q) => (got.get(q.f).width - 2 * q.m + 52) * s); let x = -adv.reduce((m, v) => m + v, 0) / 2; g.forEach((q, i) => { x += adv[i] / 2; lay(q, w / 2 + x * Math.cos(tilt), h * 0.42 + x * Math.sin(tilt) + rnd(-12, 12), s, tilt + rnd(-0.09, 0.09), ink, 1); x += adv[i] / 2; }); } // the four digits that open the phone
     else lay(g, w / 2 + rnd(-40, 40), h * 0.42, s, rnd(-0.22, 0.22), ink, 1); const map = tex(c, true); map.flipY = true; return { at, w: w / 1000, h: h / 1000, map, t }; };
-  return { wall: m, code, tags: tags.map(patch) };
+  // hers. Not paint, and pressed on, not sprayed; low down, where she squats, across from the one she has put in the wall (blender/scripts/handprints.py)
+  const hands = new THREE.Texture(await load(dir + 'hands.webp')); hands.colorSpace = THREE.SRGBColorSpace; hands.anisotropy = aniso; hands.needsUpdate = true;
+  return { wall: m, code, tags: [...tags.map(patch), { at: { zone: 'wings', s: HANDS }, w: 1.88, h: 1.3, map: hands, t: 'hands' }] };
 }
 
 /** Stretches of rock flat enough to write on, found by measuring the finished mine: x, y, z, then the way the wall faces. A handful are used each time. */
@@ -150,6 +152,7 @@ const FLAT = {
   near: [[-0.93, 1.45, -2.9, 1, -0.04, 0.08], [1.7, 1.47, -8.34, -0.99, 0.08, 0.07], [1.18, 1.3, -13.14, -1, 0.01, 0.06], [-1.55, 1.4, -16.02, 0.99, 0.17, -0.02]],
   wings: [[5.6, 1.45, -46.83, -0.45, -0.23, 0.86], [0.26, 1.45, -47.44, 0.38, 0.04, -0.92], [-12.02, 1.45, -42.22, -0.38, -0.02, -0.92], [-20.77, 1.45, -37.61, 0.65, -0.06, 0.76], [-37, 1.45, -43.54, -0.98, 0.06, -0.17], [-38.75, 1.44, -41.59, 0.9, -0.05, -0.43], [-22.47, 1.45, -50.6, -0.95, -0.05, -0.31], [-20.79, 1.45, -63.87, 0.77, 0.04, 0.63], [-14.72, 1.45, -61.78, -0.96, -0.07, 0.26], [-3.05, 1.45, -63.35, -0.72, -0.03, 0.7]],
   works: [[15.86, 1.51, -55.33, -1, -0.08, -0.01], [7.04, 1.45, -49.3, 0.99, 0.13, -0.11], [13.94, 1.45, -45.64, 0.05, -0.02, -1]] };
+const HANDS = [-14.79, 0.93, -64.59, -0.866, 0, -0.5];
 /** Of those, the ones that can be read from any side, for the phone's four digits: never in the tunnel the phone is in. */
 const CLEAR = [...FLAT.near.map((s) => ['near', s]), ...FLAT.wings.map((s) => ['wings', s])].filter(([, s]) => [1.18, -1.55, 5.6, 0.26, -37, -3.05].includes(s[0]) && Math.hypot(s[0] - SPOT.x, s[2] - SPOT.z) > 9);
 function places() {
