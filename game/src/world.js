@@ -31,7 +31,7 @@ export async function loadMine(renderer, onProgress) {
   const draco = new DRACOLoader().setDecoderPath(base + 'draco/');
   const gltf = await new GLTFLoader().setDRACOLoader(draco).loadAsync(base + 'assets/mine.glb',
     (e) => onProgress(Math.min(0.99, e.loaded / (e.total || 23.4e6))));
-  const root = gltf.scene, [stalker, visage, trainer] = (await Promise.all([new GLTFLoader().setDRACOLoader(draco).loadAsync(base + 'assets/stalker.glb'), new GLTFLoader().loadAsync(base + 'assets/face.glb'), new GLTFLoader().loadAsync(base + 'assets/shoe.glb')])).map((g) => g.scene);
+  const root = gltf.scene, [restless, given, stalker, visage, trainer] = (await Promise.all([...['restless', 'gifts'].map((n) => new GLTFLoader().setDRACOLoader(draco).loadAsync(`${base}assets/${n}.glb`)), new GLTFLoader().setDRACOLoader(draco).loadAsync(base + 'assets/stalker.glb'), new GLTFLoader().loadAsync(base + 'assets/face.glb'), new GLTFLoader().loadAsync(base + 'assets/shoe.glb')])).map((g) => g.scene);
   root.updateMatrixWorld(true); const modules = shuffle(root);
   draco.dispose();
   const solids = [];
@@ -79,6 +79,7 @@ export async function loadMine(renderer, onProgress) {
   const caged = stalker.getObjectByName('StalkerCage'), old = stalker.getObjectByName('StalkerClose'), close = new THREE.Group(); old.parent.add(close); old.removeFromParent();
   // the face: up close it is all there is of him. Its jaw is a morph target, 0 wide open and 1 shut
   const jaws = [], mood = [], balls = [], eyeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, emissive: 0xd9ecff }); Object.defineProperty(eyeMat, 'emissiveIntensity', { get: () => eyeShine.emissiveIntensity * 0.16, set() {} });
+  eyeMat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.55)) * .74; // so that the iris can be followed even with the torch full on it'); };
   visage.traverse((o) => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; if (/Hair/.test(o.material.name)) o.material = new THREE.MeshLambertMaterial({ color: 0x050403, side: THREE.DoubleSide }); else if (o.material.name.startsWith('Eye')) o.material = eyeMat; else { o.material.side = THREE.DoubleSide; if (o.material.map) o.material.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight *= smoothstep(.005, .022, max(diffuseColor.r, diffuseColor.g)); // where the skin is painted black, below the jaw, nothing may shine\n#include <opaque_fragment>'); }; } });
   const head = (parent, jaw) => { const h = visage.clone(); h.traverse((o) => { if (!o.morphTargetInfluences) return; const D = o.morphTargetDictionary; o.morphTargetInfluences = Object.keys(D).map(() => 0); o.morphTargetInfluences[D.Shut] = jaw; if (parent !== close) { if ('Dread' in D) o.morphTargetInfluences[D.Dread] = 0.7; return; } jaws.push(o.morphTargetInfluences); if ('Dread' in D) mood.push(o.morphTargetInfluences, D); }); if (parent === close) h.traverse((o) => { if (o.isMesh && o.material === eyeMat) balls.push([o, o.quaternion.clone()]); }); parent.add(h); return h; };
   head(close, 0).position.set(0.02, 1.70 - 0.735, 0.24 - 0.11);
@@ -96,12 +97,17 @@ export async function loadMine(renderer, onProgress) {
     let c = false; for (let p = o; p; p = p.parent) c ||= /^(CaveIn|StaticCave_|Tunnel$|Static_)/.test(p.name); if (!c) return;
     if (!day.has(o.material)) day.set(o.material, daylit(o.material)); o.material = day.get(o.material);
   });
+  // the same mud, the same bones: these two files bring only shapes
+  const own = (n) => { let m; root.traverse((o) => { if (o.isMesh && o.material.name === n) m ??= o.material; }); if (!m) throw new Error('no material ' + n); return m; }, larder = modules.find((m) => m.name === 'Mod_larder'); let packed; larder.traverse((o) => { if (o.isMesh && o.material.name === 'Packed') packed = o; });
+  const alive = [1, 2].map((k) => { const o = restless.getObjectByName('Restless_' + k); o.traverse((m) => { if (m.isMesh) { m.material = packed.material; m.castShadow = m.receiveShadow = true; } }); larder.add(o); return o; });
+  const plain = (n) => { const m = own(n).clone(); m.vertexColors = false; m.side = THREE.DoubleSide; return m; }, stuff = { Bone: plain('Bone'), Timber: plain('Timber'), ClothC: plain('ClothC'), Hair_: new THREE.MeshLambertMaterial({ color: 0x050403, side: THREE.DoubleSide }) }, gifts = given.children.filter((o) => o.name.startsWith('Gift_'));
+  stuff.Bone.map = null; stuff.Bone.color.setRGB(0.37, 0.31, 0.215); stuff.Bone.roughness = 0.62; for (const g of gifts) g.traverse((o) => { if (o.isMesh) { o.material = stuff[Object.keys(stuff).find((n) => o.name.endsWith(n)) ?? 'Bone']; o.castShadow = o.receiveShadow = true; } });
   const pos = (n) => root.getObjectByName(n).getWorldPosition(new THREE.Vector3());
   sun.top.value.copy(pos('SunTop')); sun.hit.value.copy(pos('SunHit'));
   // the rooms that close: Random C and Random B on mine_map.png. Whichever room is in the slot brings its own unbroken wall
   for (const n of SHUT) root.getObjectByName(n).visible = false;
   const ways = [['C', 1], ['B', 3]].map(([name, i]) => { const held = (n) => { const o = root.getObjectByName(n), g = new THREE.Group(); root.add(g); g.attach(o); wings.push(g); return o; }, room = modules.find((m) => m.userData.slot === i); return { name, room, rock: room.getObjectByName('Shut_' + room.name.slice(4)), end: held('Shut_' + i), door: held('Door_' + i) }; }); root.updateMatrixWorld(true);
-  return { ways, modules, wings, zones, wall, tags, code: ink.code, shoe, root, chain, eyes, kibble, pools, hung, near, far, works, sheet, stalker, caged, close, jaws, mood, balls, eyeShine, solids, start: pos('PlayerStart'), drips };
+  return { packed, restless: alive, gifts, ways, modules, wings, zones, wall, tags, code: ink.code, shoe, root, chain, eyes, kibble, pools, hung, near, far, works, sheet, stalker, caged, close, jaws, mood, balls, eyeShine, solids, start: pos('PlayerStart'), drips };
 }
 
 const CRAWL = [-23.3, -28.7]; // along the tunnel
@@ -156,7 +162,7 @@ export class WalkMap {
     for (let z = H - 2; z > 0; z--) for (let x = W - 2; x > 0; x--) { const k = z * W + x; D[k] = Math.min(D[k], D[k + 1] + 1, D[k + W] + 1, D[k + W + 1] + S, D[k + W - 1] + S); }
     for (let k = 0; k < N; k++) D[k] *= C;
     // smooth the floor and widen low roof so the camera never brushes it
-    const f = floor.slice(), r = ceil.slice(), R = 4;
+    const f = this.raw = floor.slice(), r = ceil.slice(), R = 4;
     for (let z = R; z < H - R; z++) for (let x = R; x < W - R; x++) {
       const k = z * W + x; if (!seen[k]) continue;
       let s = 0, n = 0, lo = 9;

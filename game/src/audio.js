@@ -64,6 +64,12 @@ export class Sound {
   cough(i, g = 0.55) { this.hush(); const C = this.C, s = C.createBufferSource(), v = C.createGain(); s.buffer = this.bank.cough[i]; const r = s.playbackRate.value = shift(); v.gain.value = g; s.connect(v).connect(this.at(null, 0.3)); s.start(); return s.buffer.duration / r; }
   /** What it does when it comes for you: two foxes and a pig, slowed down. */
   scream(p) { this.hit(this.at(p, 0.7), 'scream', 1.7); }
+  /** A long way off, and you were too loud. */
+  howl(p, g = 1, near) { const k = near ? 'answer' : 'howl'; if (this.bank[k]) this.hit(this.at(p, 0.7), k, 6 * g); }
+  /** Three long calls and two short ones, made by tools/cut-howl.py with their distance already in them. */
+  async loadHowls() { const b = await Promise.all([0, 1, 2, 3, 4].map((i) => decode(this.C, `howl_${i}`))); this.bank.howl = b.slice(0, 3); this.bank.answer = b.slice(3); }
+  /** A knuckle, or something as hard, on old timber: k is how near and impatient. No ring to it. */
+  knock(p, g = 1, k = 0) { const o = this.at(p, 1.4 - 0.7 * k, 900 + 2200 * k), G = g * (17 - 6 * k); this.burst(o, { f: 92, type: 'lowpass', g: 1.5 * G, a: 0.002, d: 0.13 }); this.burst(o, { f: 330, to: 210, q: 0.9, g: 0.7 * G, a: 0.001, d: 0.045 }); this.hit(o, 'wood', 0.55 * G, 0.7); }
   /** The breath forced out of you getting down low, or back up. */
   strain(down) { this.hush(); const o = this.at(null, 0.15); this.hit(o, 'effort', 0.48, down ? 0.96 : 1.03); this.hit(o, 'crawl', 0.16, 0.9, 0.1); }
   creak(p, g = 1) { const C = this.C, o = this.at(p, 1.2), t = C.currentTime, s = C.createOscillator(), b = C.createBiquadFilter(), v = C.createGain(), f = 210 + Math.random() * 120; s.type = 'sawtooth'; s.frequency.setValueAtTime((f) * this.k, t); s.frequency.linearRampToValueAtTime((f * (1.15 + Math.random() * 0.25)) * this.k, t + 0.45); b.type = 'bandpass'; b.frequency.value = f * 4.2 * this.k; b.Q.value = 9; v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(0.16 * g, t + 0.12); v.gain.exponentialRampToValueAtTime(0.0001, t + 0.6); s.connect(b).connect(v).connect(o); s.start(t); s.stop(t + 0.65); }

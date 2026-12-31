@@ -8,10 +8,11 @@ export const ENDINGS = [
   { id: 'rescued', name: 'Daylight', text: 'The camera came up with its owner. Nobody has gone back down for the others.' },
   { id: 'locked', name: 'Lost Property', text: 'The camera came up with its owner. He also had a phone in his jacket that he had picked up in one of the tunnels. It was dead by the time he got it home, and he had never found the passcode, so he could not say whose it was.\n\nThe man on the rope had asked if he saw anybody else down there. He said no.' },
   { id: 'casey', name: 'Casey', long: true, text: 'The man on the rope was Theo. He had been up on the hillside for two days, calling down every hole he could find, and he thought it was Casey who had answered. The man he pulled up was a stranger with a camera, who had never heard of Casey but had his phone in his jacket.\n\nThey plugged it in on the drive down to Leadville, and it found a signal. One of the messages that went out was to Maya, written at 11:58 the first night: “I love you. I should have just come home.”\n\nCasey has not been found. The county sealed the mine in the spring.' },
+  { id: 'noise', name: 'Too Loud', text: 'The camera was found a few feet from something that had fallen over. On the tape you can hear it come down. Then you can hear something answer.' },
 ];
 
 /** Which ending this was. Only a phone you got into can tell anyone anything. */
-export const reached = (ending, phone) => ending.saved ? (!phone.has ? 'rescued' : phone.unlocked ? 'casey' : 'locked') : ending.fell ? 'water' : ending.reading ? 'reading' : ending.unlit ? 'dark' : ending.dead ? 'battery' : 'cage';
+export const reached = (ending, phone) => ending.saved ? (!phone.has ? 'rescued' : phone.unlocked ? 'casey' : 'locked') : ending.fell ? 'water' : ending.loud ? 'noise' : ending.reading ? 'reading' : ending.unlit ? 'dark' : ending.dead ? 'battery' : 'cage';
 
 const KEY = 'endings';
 let seen = null; // kept here too, for browsers that block storage

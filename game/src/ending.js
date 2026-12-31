@@ -87,10 +87,11 @@ export class Ending {
     } else if (this.state === 'face') {
       // a scream from the side or behind; the camera whips round to it, overshoots, and he is already there
       const w = clamp((t - 0.07) / 0.21, 0, 1), over = t > 0.28 ? 0.13 * Math.exp(-(t - 0.28) * 11) * Math.sin((t - 0.28) * 21) : 0; this.whip = w; S.yaw = this.was + this.turn * (w * w * (3 - 2 * w) + over);
-      this.place(close, (this.d0 = lerp(0.74, 0.37, clamp((t - 0.16) / 0.26, 0, 1) ** 1.6) + (t > 0.42 ? 0.006 * Math.sin(t * 61) : 0))); close.position.y = this.lens = S.pos.y + S.eye + 0.012 - HEAD.y; // level with the lens and against it: by the time the camera finds him he is all there is to see, and still coming
-      this.feel(1, 0, null, t); this.jaw(0.9 * (1 - smoothstep(t, 0.10, 0.36))); // the mouth is still opening as the light finds it
-      S.pitch += (0.06 - S.pitch) * Math.min(1, dt * 14); eyeShine.emissiveIntensity = 0.75; S.glitch = Math.max(S.glitch, 0.75);
-      if (t > 1.0) { S.yaw = this.yaw; this.go('fall'); sound?.thud(); close.visible = false; }
+      this.place(close, (this.d0 = lerp(0.74, 0.37, clamp((t - 0.16) / 0.26, 0, 1) ** 1.6) - 0.048 * (this.near = smoothstep(t, 0.55, 0.95)) + (t > 0.42 ? 0.006 * Math.sin(t * 61) : 0))); close.position.y = this.lens = S.pos.y + S.eye + 0.012 + 0.030 * this.near - HEAD.y; // level with the lens and against it: by the time the camera finds him he is all there is to see, and still coming
+      this.feel(1, 0, this.look(t), t); this.jaw(0.9 * (1 - smoothstep(t, 0.10, 0.36)) + 0.62 * smoothstep(t, 1.02, 1.16)); this.once('teeth', t > 1.10, () => sound?.snap()); // and it has begun to close on you when the picture goes
+      // the mouth is still opening as the light finds it
+      S.pitch += (0.06 - S.pitch) * Math.min(1, dt * 14); eyeShine.emissiveIntensity = 0.75; S.glitch = Math.max(S.glitch, 0.75); if (t > 0.42) S.exposure = Math.min(S.exposure, 0.24);
+      if (t > 1.18) { S.yaw = this.yaw; this.go('fall'); sound?.thud(); close.visible = false; }
     } else if (this.state === 'plunge') {
       this.once('gasp', true, () => { sound?.hush(); sound?.hit(sound.at(null, 0.3), 'effort', 0.8, 1.05); });
       this.once('under', t > this.hits - 0.12, () => { sound?.splash(); S.glitch = 1; this.pool.ring(this.at.x + this.push.x * 0.5, this.at.z + this.push.y * 0.5, 0.8, S.time); });
@@ -101,7 +102,7 @@ export class Ending {
       close.visible = t > 2.84 && t < 4.8; eyeShine.emissiveIntensity = close.visible ? 0.6 * this.level() : 0; if (close.visible) { // it snaps at you, over and over, and lunges with every bite
         let shut = 0.12, twist = 0; this.bites.forEach(([at, d, w], i) => { const u = (t - at) / d; if (u > 0 && u < 1) { shut = Math.max(shut, u < 0.4 ? smoothstep(u, 0, 0.4) : 1 - 0.9 * smoothstep(u, 0.45, 1)); twist = w * Math.sin(Math.PI * u); } this.once('bite' + i, u > 0.36, () => sound?.snap()); });
         // his eyes go everywhere but you, then cannot leave you; between bites the rest of the face lets go
-        this.ease = (this.ease ?? 0) + ((shut < 0.3 ? 1 : 0.15) * smoothstep(t, 3.0, 3.5) - (this.ease ?? 0)) * Math.min(1, dt * 9); this.feel(0.86 + 0.14 * Math.sin(t * 31) * Math.sin(t * 17.3), this.ease, t < 3.42 ? this.darts[Math.floor(t / 0.13) % 5] : null, t);
+        this.ease = (this.ease ?? 0) + ((shut < 0.3 ? 1 : 0.15) * smoothstep(t, 3.0, 3.5) - (this.ease ?? 0)) * Math.min(1, dt * 9); this.feel(0.86 + 0.14 * Math.sin(t * 31) * Math.sin(t * 17.3), this.ease, this.look(t), t);
         this.jaw(shut); this.stoop(close, camera, lerp(0.40, 0.19, clamp((t - 2.84) / 0.24, 0, 1) ** 1.5) - 0.02 * smoothstep(t, 3.1, 4.6) - 0.025 * shut, twist); }
       this.once('blink', t > 2.75, () => { S.glitch = 0.8; });
       this.once('land', t > 0.42, () => { sound?.thud(1.2); S.glitch = 1; });
@@ -120,9 +121,9 @@ export class Ending {
   /** Back in the daylight before he got there. The torch stays dead. */
   spare(S) { this.dead = false; for (const k of [...this.done]) if (/^(rush|dead rasp)/.test(k)) this.done.delete(k); this.go('idle'); S.on = false; }
   /** Too long in the dark, or with your eyes on somebody else's phone. */
-  taken(S, reading) { if (this.running) return; this.reading = !!reading; this.dead = this.unlit = true; this.go('taken'); S.dip = null; S.nextDip = Infinity; S.on = true; }
+  taken(S, reading, loud) { if (this.running) return; this.reading = !!reading; this.loud = !!loud; this.dead = this.unlit = true; this.go('taken'); S.dip = null; S.nextDip = Infinity; S.on = true; }
   lunge(S, map, sound) {
-    this.bites = []; for (let b = 3.05; b < 4.7;) { const d = rnd(0.17, 0.30); this.bites.push([b, d, rnd(-0.16, 0.16)]); b += d + (Math.random() < 0.45 ? rnd(0.10, 0.26) : 0); } this.darts = Array.from({ length: 5 }, () => [rnd(-0.34, 0.34), rnd(-0.16, 0.20)]);
+    this.bites = []; for (let b = 3.05; b < 4.7;) { const d = rnd(0.17, 0.30); this.bites.push([b, d, rnd(-0.16, 0.16)]); b += d + (Math.random() < 0.45 ? rnd(0.10, 0.26) : 0); } this.darts = Array.from({ length: 5 }, (_, i) => [(i % 2 ? 1 : -1) * rnd(0.16, 0.36), rnd(-0.18, 0.20)]); this.near = 0; this.tip = Math.random() < 0.5 ? 0.85 : -0.85;
     this.go('face'); this.heaves = heaves(); const last = this.heaves.at(-1); this.end = last[0] + last[1] + 0.9; this.was = S.yaw; this.whip = 0; this.floor = map.sample(map.floor, S.pos.x, S.pos.z); this.at.copy(S.pos); this.eye = S.eye; this.drop = Math.min(0, S.eye - 1.62); this.rest = Math.max(this.floor + 0.21, (S.water ?? -99) + 0.12);
     S.glitch = 1; S.exposure = 0.42; this.mine.close.visible = true;
     // he comes from wherever there is room for him, for preference just behind your shoulder
@@ -139,6 +140,10 @@ export class Ending {
     const [m, D] = this.mine.mood; m[D.Dread] = dread; m[D.Relief] = relief; const q = (n) => Math.sin(t * 57 + n) * Math.sin(t * 38.7 + n * 2.3), x = away ? away[0] : 0.030 * q(1), y = away ? away[1] : 0.022 * q(4); this.gx = (this.gx ?? 0) + (x - (this.gx ?? 0)) * 0.6; this.gy = (this.gy ?? 0) + (y - (this.gy ?? 0)) * 0.6;
     for (const [o, base] of this.mine.balls) o.quaternion.copy(this.q.setFromEuler(this.e.set(-this.gy, this.gx, 0))).multiply(base);
   }
+  /** Where the eyes are pointed: all over you, in jumps, resting on the lens itself for a moment in between. */
+  look(t) { const n = Math.floor(t / 0.15); return n % 4 === 3 ? null : this.darts[n % 5]; }
+  /** Slide the whole figure so that one eye sits r metres down the middle of the picture; w is how firmly. */
+  frame(camera, i, r, w) { const o = this.mine.close; this.mine.balls[i][0].getWorldPosition(this.v); this.d.set(0, 0, -r).applyQuaternion(camera.quaternion).add(camera.position).sub(this.v); o.position.addScaledVector(this.d, w); o.updateMatrixWorld(true); }
   /** Its face r metres in front of the fallen camera, leaning in crooked, whatever the camera is doing. */
   jaw(k) { for (const j of this.mine.jaws) j[0] = k; }
   stoop(o, camera, r, twist = 0) {
@@ -151,6 +156,9 @@ export class Ending {
   pose(camera) {
     this.cam = camera; if (this.saved) return this.saved.pose(camera);
     if (this.state === 'face') camera.rotation.z += Math.sign(this.turn) * 0.20 * Math.sin(Math.PI * this.whip); // the wrist rolls with the turn
+    if (this.state === 'face') { // one eye fills the middle of the picture; the head tips over to bring the teeth in beside it
+      const t = this.t, w = smoothstep(t, 0.30, 0.55); this.mine.close.rotation.set(0, this.yaw, this.tip * w, 'YXZ'); this.frame(camera, this.tip > 0 ? 0 : 1, lerp(0.132, 0.107, this.near ?? 0) + 0.003 * Math.sin(t * 61), w);
+    }
     if (this.fell) { // down, under, and slowly further down, looking back up at where the light was
       const t = this.t, h = this.hits, y0 = this.up + this.eye, w = clamp((t - h) / 3.6, 0, 1), k = Math.min(t, h) / h, s = Math.max(0, t - h);
       camera.position.set(this.at.x + this.push.x * Math.min(t, 0.9), t < h ? y0 - 4.9 * t * t : this.pool.level - 0.25 - 1.55 * (1 - (1 - w) ** 1.7) + 0.05 * Math.sin(s * 1.7), this.at.z + this.push.y * Math.min(t, 0.9));
@@ -161,9 +169,11 @@ export class Ending {
     const t = this.t, k = clamp(t / 0.45, 0, 1), f = k * k, back = this.back + this.pull * k2, hop = t > 0.45 ? 0.05 * Math.exp(-(t - 0.45) * 6) * Math.abs(Math.sin((t - 0.45) * 14)) : 0;
     camera.position.set(this.at.x + Math.sin(this.yaw) * back * f, lerp(this.floor + this.eye, this.rest, f) + hop + 0.022 * tug + 0.012 * wob(1), this.at.z + Math.cos(this.yaw) * back * f);
     camera.rotation.set(lerp(camera.rotation.x, 0.13, f), this.yaw + 0.05 * f + 0.10 * wob(3) + 0.22 * k2, 1.12 * f + 0.4 * f * (1 - k) - 0.10 * k2 + 0.07 * wob(5));
+    if (this.mine.close.visible) this.frame(camera, 1, lerp(0.30, 0.130, clamp((t - 2.84) / 0.24, 0, 1) ** 1.5) - 0.012 * this.mine.jaws[0][0], 0.94);
   }
   torch(lamp, fwd) {
     if (this.saved) { fwd.set(0, 0, -1).applyQuaternion(this.cam.quaternion); return; }
+    if (this.state === 'face' && this.t > 0.42) { lamp.position.set(0.06, 0.06, 0.04).applyQuaternion(this.cam.quaternion).add(this.cam.position); fwd.copy(this.mine.close.localToWorld(this.d.copy(HEAD))).sub(lamp.position).normalize(); return; }
     if (this.state === 'face') { const k = (this.d0 ?? 1.15) - 0.23, a = this.was + this.turn * this.whip; fwd.set(this.at.x - Math.sin(a) * k, (this.lens ?? 0) + HEAD.y - 0.025, this.at.z - Math.cos(a) * k).sub(lamp.position).normalize(); return; }
     if (this.fell || this.state !== 'fall' && this.state !== 'over') return;
     const f = clamp(this.t / 0.45, 0, 1); lamp.position.y = Math.max(lamp.position.y, this.floor + 0.24); // it rolls to a stop pointing along the ground

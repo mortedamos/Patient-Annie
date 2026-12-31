@@ -20,6 +20,9 @@ import { Touch, isTouch, settle } from './touch.js';
 import { Phone } from './phone.js';
 import { Title } from './title.js';
 import { Seals } from './seal.js';
+import { Forms } from './forms.js';
+import { Gifts } from './gifts.js';
+import { Knocks } from './knocks.js';
 import { BUILD } from './build.js';
 
 document.getElementById('build').textContent = `Build ${BUILD.n}  ${BUILD.when}`;
@@ -60,8 +63,8 @@ let pitRoom;
 const cam = new Camcorder(renderer, scene, camera, lamp);
 
 let sift = null, rescue, phone, watcher;
-let mine, map, pools = [], chains, ending, haunts, falls, glints, lurker, seals, sound, dripMeshes = [];
-const hunt = new Hunt(), dread = new Dread(), ambience = new Ambience(), motes = makeMotes(sun), breath = makeBreath(); scene.add(motes, breath);
+let mine, map, pools = [], chains, ending, haunts, falls, forms, gifts, glints, lurker, seals, sound, dripMeshes = [];
+const hunt = new Hunt(), dread = new Dread(), knocks = new Knocks(), ambience = new Ambience(), motes = makeMotes(sun), breath = makeBreath(); scene.add(motes, breath);
 const S = { playing: false, time: 0, rec: 0, yaw: 0, pitch: 0, vel: new THREE.Vector2(), pos: new THREE.Vector3(), eye: 1.62, stride: 0, on: true, level: 1, dip: null, nextDip: 7, breath: 0, exposure: 0.6, kick: 0, batt: 1, crouch: false, water: -99, glitch: 0, seen: false, eyesGone: false, chainA: 0, chainV: 0, wake: 0, lyaw: 0, lpitch: 0 };
 const keys = new Set();
 const N = (t, s) => Math.sin(t * 1.0 + s) * 0.5 + Math.sin(t * 2.17 + s * 3.1) * 0.3 + Math.sin(t * 4.31 + s * 7.7) * 0.2;
@@ -145,7 +148,7 @@ function update(dt) {
   side.set(cy, 0, -sy);
   camera.position.set(S.pos.x, S.pos.y + S.eye + Math.abs(Math.sin(ph)) * (prone ? 0.022 : 0.042) * go + N(t * 0.9, 1) * 0.006, S.pos.z).addScaledVector(side, Math.sin(ph) * 0.022 * go);
   camera.rotation.set(clamp(S.pitch + S.kick + N(t * 0.8, 4) * 0.010 + Math.sin(ph * 2) * 0.007 * go, -1.5, 1.5), S.yaw + N(t * 0.7, 9) * 0.012 + Math.sin(ph) * 0.007 * go, N(t * 0.6, 13) * 0.011 + Math.sin(ph) * 0.010 * go * drag);
-  ending.pose(camera);
+  ending.pose(camera); { const n = ending.state === 'face' ? 0.02 : 0.06; if (camera.near !== n) { camera.near = n; camera.updateProjectionMatrix(); } } // nothing of her may be cut away, however close
   camera.updateMatrixWorld();
 
   // the hand holding the torch trails slightly behind
@@ -192,15 +195,15 @@ function update(dt) {
   else if (S.after && S.time > S.after) { S.after = 0; S.chainV += 0.75; sound?.chain(cp, 1.6); }
 
   if (haunts.log.length !== S.scares) { S.scares = haunts.log.length; if (S.scares) ambience.fear = S.time + 16; }
-  watcher.update(dt, S, map, camera, sound, ending, rescue); rescue.watched = watcher.on; rescue.update(dt, S, sound, ending, camera); hunt.update(dt, S, sound, ending, phone.open && !phone.dead); S.hunted = hunt.on;
+  watcher.update(dt, S, map, camera, sound, ending, rescue); rescue.watched = watcher.on; rescue.update(dt, S, sound, ending, camera); hunt.update(dt, S, sound, ending, phone.open && !phone.dead); S.hunted = hunt.on || !!hunt.r;
   dread.update(S, sound, ending); phone.update(dt, S, camera, sound, ending); phone.model.visible = !phone.has && inWing(S.pos);
   haunts.update(dt, S, map, camera, fwd, sound, pools[1], ending);
 
-  falls.update(dt, S, fwd, sound, ending); if (S.unsure && S.time > S.unsure) { S.unsure = 0; ambience.fear = S.time + 14; }
-  { const seen = haunts.fig.visible || hunt.on || watcher.on || phone.open; glints.update(dt, S, map, camera, sound, ending, seen || lurker.on); lurker.update(dt, S, map, camera, fwd, sound, ending, seen || glints.o.visible && !lurker.on); if (lurker.log.length !== (S.lurks ?? 0)) { S.lurks = lurker.log.length; ambience.fear = S.time + 16; } }
+  falls.update(dt, S, fwd, sound, ending); if (falls.woke) { falls.woke = false; hunt.rush(S); ambience.fear = S.time + 14; } if (S.unsure && S.time > S.unsure) { S.unsure = 0; ambience.fear = S.time + 14; }
+  { const seen = haunts.fig.visible || S.hunted || watcher.on || phone.open; knocks.update(S, sound, ending, S.hunted || watcher.on || rescue.near); gifts.update(S, camera, fwd, sound, ending, seen); if (gifts.i !== (S.given ?? 0)) { S.given = gifts.i; ambience.fear = S.time + 12; } glints.update(dt, S, map, camera, sound, ending, seen || lurker.on); lurker.update(dt, S, map, camera, fwd, sound, ending, seen || glints.o.visible && !lurker.on); if (lurker.log.length !== (S.lurks ?? 0)) { S.lurks = lurker.log.length; ambience.fear = S.time + 16; } }
   if (mine.shoe) { const s = mine.shoe, t = S.time; s.userData.y ??= s.position.y; s.position.y = s.userData.y + 0.007 * Math.sin(t * 1.1); s.rotation.x = 0.10 + 0.035 * Math.sin(t * 0.9 + 1); s.rotation.z = 0.05 * Math.sin(t * 0.7); }
 
-  seals.update(dt, S, camera, ending);
+  seals.update(dt, S, camera, ending); forms.update(dt, S, camera, ending);
 
   // the chamber
   const wg = inWing(S.pos); if (!wg) chains.update(dt, S, camera, fwd, sound, pools[1]);
@@ -286,11 +289,11 @@ addEventListener('keyup', (e) => keys.delete(e.code));
 (async () => {
   const voices = loadClips(); voices.catch(() => {}); // reported where it is awaited
   mine = await loadMine(renderer, (p) => { label.textContent = `Loading ${Math.round(p * 100)}%`; }); pitRoom = mine.modules.find((m) => m.name === 'Mod_pit');
-  label.textContent = 'Preparing'; await new Promise((r) => setTimeout(r, 30)); await voices; sound = new Sound(); // built now, so pressing Record does not stall; browsers keep it silent until then
-  map = new WalkMap(mine.solids, mine.start, mine.zones); seals = new Seals(mine, map); falls = new Falls(mine.root); const views = longViews(map); glints = new Glints(views); lurker = new Lurker(mine, views); scene.add(lurker.fig); scene.add(glints.o);
+  label.textContent = 'Preparing'; await new Promise((r) => setTimeout(r, 30)); await voices; sound = new Sound(); sound.loadHowls().catch(() => {}); // built now, so pressing Record does not stall; browsers keep it silent until then
+  map = new WalkMap(mine.solids, mine.start, mine.zones); seals = new Seals(mine, map); forms = new Forms(mine, map); falls = new Falls(mine.root); const views = longViews(map); glints = new Glints(views); lurker = new Lurker(mine, views); scene.add(lurker.fig); scene.add(glints.o);
   mine.links = mine.chain.children.slice().sort((a, b) => b.position.y - a.position.y);
   mine.eyeMat = mine.eyes.children[0].material; scene.add(mine.root);
-  pools = mine.pools.map((b) => makeWater(b, Q[quality.value].refl)); scene.add(...pools);
+  pools = mine.pools.map((b) => makeWater(b, Q[quality.value].refl)); scene.add(...pools); gifts = new Gifts(mine.gifts, map, pools); scene.add(...mine.gifts);
   chains = new Chains(mine); scene.add(chains.group);
   ending = new Ending(mine); scene.add(mine.stalker); rescue = new Rescue(mine); scene.add(rescue.rope, rescue.eyes); rescue.load(sound, import.meta.env.BASE_URL).catch(() => {}); haunts = new Haunts(mine); watcher = new Watcher(mine); scene.add(haunts.fig, watcher.fig);
   phone = new Phone(mine, map, { code: mine.code, base: import.meta.env.BASE_URL, onClose: () => { if (S.playing && !isTouch) canvas.requestPointerLock?.()?.catch?.(() => {}); } }); scene.add(phone.model, phone.light);
@@ -301,5 +304,5 @@ addEventListener('keyup', (e) => keys.delete(e.code));
   $('date').textContent = new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }).toUpperCase();
   S.eye = 0.40; ambience.low = true; ambience.ready = true; S.yaw = S.lyaw = 0.10; S.pitch = S.lpitch = 0.16; S.time = 0; S.nextDip = 9;
   label.textContent = 'Record'; rec.disabled = false; requestAnimationFrame(frame);
-  if (import.meta.env.DEV) window.__mine = { seals, watcher, title, breath, phone, touch, rescue, falls, glints, lurker, longViews, pace, inWing, hunt, dread, ambience, Sound, motes, S, map, mine, pools, chains, ending, haunts, update, draw, renderer, scene, camera, lamp, cam, keys, startDip }, import('./devwalk.js').then((d) => { window.__mine.walk = d.walker(window.__mine); });
+  if (import.meta.env.DEV) window.__mine = { forms, gifts, knocks, seals, watcher, title, breath, phone, touch, rescue, falls, glints, lurker, longViews, pace, inWing, hunt, dread, ambience, Sound, motes, S, map, mine, pools, chains, ending, haunts, update, draw, renderer, scene, camera, lamp, cam, keys, startDip }, import('./devwalk.js').then((d) => { window.__mine.walk = d.walker(window.__mine); });
 })().catch((e) => { console.error(e); label.textContent = 'Could not load the mine'; });

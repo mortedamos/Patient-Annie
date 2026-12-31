@@ -203,6 +203,7 @@ export function spill(solids, skin) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); const m = new THREE.Mesh(g), map = stain(), d = new THREE.Mesh(new DecalGeometry(m, at, new THREE.Euler(-Math.PI / 2, 0, way), new THREE.Vector3(1.35, 2.7, 0.8)), painted(skin, map, true)); d.name = 'Stain'; d.receiveShadow = true; d.renderOrder = 1; d.userData.map = map; g.dispose(); return d;
 }
 
+const HEARD = 0.25; // how often knocking something over brings her
 const Q = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), V = new THREE.Vector3();
 /** Timber, pipes and machines that have been waiting for someone to brush against them. */
 export class Falls {
@@ -215,6 +216,8 @@ export class Falls {
   }
   near(f, p) { if (!f.slung) return Math.hypot(f.at.x - p.x, f.at.z - p.z); const dx = f.tip.x - f.at.x, dz = f.tip.z - f.at.z, t = Math.max(0, Math.min(1, ((p.x - f.at.x) * dx + (p.z - f.at.z) * dz) / (dx * dx + dz * dz))); return Math.hypot(f.at.x + dx * t - p.x, f.at.z + dz * t - p.z); }
   go(f, S, sound) { f.state = 'going'; f.t = 0; f.v = 0.25; this.log.push([f.o.name, f.kind, f.late ? 'late' : 'brushed', +S.time.toFixed(1)]); if (f.kind !== 'drop') sound?.creak(V.copy(f.at).setY(f.at.y + 1), 1.2); else sound?.hit(sound.at(f.at, 0.8), 'wood', 1.2); }
+  /** It has come down. If that was you, she may have heard. */
+  landed(f, S) { if (!f.late && Math.random() < HEARD) { this.woke = true; this.log.push(['heard', +S.time.toFixed(1)]); } }
   update(dt, S, fwd, sound, ending) {
     this.puff = Math.max(0, (this.puff || 0) - dt * 0.28);
     for (const f of this.list) {
@@ -229,9 +232,9 @@ export class Falls {
         continue;
       }
       f.t += dt;
-      if (f.kind === 'drop') { f.o.position.y = f.y - 4.9 * f.t * f.t; f.o.quaternion.copy(f.base).multiply(Q.setFromAxisAngle(X, f.t * 1.9)); if (f.t > 1.12) { f.state = 'down'; f.o.visible = false; sound?.crash(V.copy(f.at).setY(f.at.y - 5), 'timber', 0.55); } continue; }
+      if (f.kind === 'drop') { f.o.position.y = f.y - 4.9 * f.t * f.t; f.o.quaternion.copy(f.base).multiply(Q.setFromAxisAngle(X, f.t * 1.9)); if (f.t > 1.12) { f.state = 'down'; f.o.visible = false; this.landed(f, S); sound?.crash(V.copy(f.at).setY(f.at.y - 5), 'timber', 0.55); } continue; }
       f.v += 14.7 / f.len * (f.slung ? Math.cos(f.a) : Math.sin(f.a + 0.10)) * dt * 0.85; f.a += f.v * dt;
-      if (f.a >= f.end) { f.a = f.end; const hard = f.v; f.v *= -0.2; if (!f.hit) { f.hit = true; sound?.crash(f.tip, f.kind, 1); if (d < 6) { S.glitch = Math.max(S.glitch, 0.3); this.puff = 0.9; } } if (hard < 0.35) f.state = 'down'; }
+      if (f.a >= f.end) { f.a = f.end; const hard = f.v; f.v *= -0.2; if (!f.hit) { f.hit = true; this.landed(f, S); sound?.crash(f.tip, f.kind, 1); if (d < 6) { S.glitch = Math.max(S.glitch, 0.3); this.puff = 0.9; } } if (hard < 0.35) f.state = 'down'; }
       f.o.quaternion.copy(f.base).multiply(Q.setFromAxisAngle(X, f.a));
     }
   }

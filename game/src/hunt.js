@@ -14,9 +14,20 @@ export class Hunt {
   /** Setting out, t seconds into the walk. */
   set(S, t, why) { this.on = true; this.t = this.step = t; this.rasps = 0; this.flee = null; this.d = 13; this.from = S.yaw + rnd(-0.7, 0.7); this.log.push([why, +S.time.toFixed(1)]); }
 
+  /** You knocked something over and it carried. No light stops this one; only daylight does. */
+  rush(S) { if (this.r || S.safe) return; this.on = false; this.flee = null; this.r = { t: 0, n: 0, step: 5.4 }; this.from = S.yaw + rnd(-0.6, 0.6); this.log.push(['heard you', +S.time.toFixed(1)]); }
+  rushing(dt, S, sound, ending) {
+    const r = this.r; r.t += dt; if (S.safe) { this.r = null; this.log.push(['daylight', +S.time.toFixed(1)]); return; }
+    if (r.n === 0 && r.t > 1.5) { r.n = 1; sound?.howl(this.at(S, 12).setY(S.pos.y + 1.2), 1); }
+    if (r.n === 1 && r.t > 5.0) { r.n = 2; sound?.howl(this.at(S, 8).setY(S.pos.y + 1.2), 0.9, true); }
+    const k = Math.min(1, Math.max(0, (r.t - 5.4) / 3.7)); this.d = lerp(17, 0.9, k);
+    if (r.t > r.step) { r.step = r.t + lerp(0.27, 0.16, k) * rnd(0.92, 1.08); this.foot(S, sound, this.d, lerp(0.9, 1.4, k)); if (k > 0.6) S.glitch = Math.max(S.glitch, 0.35 * k); }
+    if (k === 1) { this.r = null; this.log.push(['ran you down', +S.time.toFixed(1)]); ending.taken(S, false, true); }
+  }
+
   /** looking: is the found phone up in front of you? */
   update(dt, S, sound, ending, looking) {
-    if (ending.running) { this.on = false; return; }
+    if (ending.running) { this.on = false; this.r = null; return; } if (this.r) return this.rushing(dt, S, sound, ending);
     // looking away wins the time back, but only at twice the rate you spent it
     this.gaze = looking && !S.safe ? this.gaze + dt : Math.max(0, this.gaze - dt * 2); const lost = looking && !S.safe && this.gaze > GAZE - CLOSING, lit = S.on || S.safe;
     if (lit && !lost) {

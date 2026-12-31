@@ -19,6 +19,9 @@ All from Freesound, all marked Creative Commons 0 (public domain dedication, no 
 | water_steps.mp3 | https://freesound.org/s/369580/ | Adielees9 |
 | water_wading.mp3 | https://freesound.org/s/342932/ | ryansitz |
 | hello_crescendo.mp3 | https://freesound.org/s/192133/ | unfa |
+| monster_wail.mp3 (downloaded 31 Dec 2026) | https://freesound.org/s/585048/ | Lashim |
+
+Her howls (`howl_0` to `howl_4`) are layered from monster_wail.mp3 with `tools/cut-howl.py`.
 
 ## Title music
 - `title.mp3`: made by the project's owner with Suno, from the prompt in `MUSIC_PROMPTS.md`. The game's copy is `public/assets/sound/title.mp3`, re-encoded at 128 kbps with its tags removed.
