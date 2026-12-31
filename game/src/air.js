@@ -17,6 +17,14 @@ export function fogNoise(n = 64) {
   const t = new THREE.Data3DTexture(px, n, n, n); t.format = THREE.RedFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t;
 }
 
+/** Nothing that drops off old boards is round. Each speck is a torn flake or a sliver, bent, ragged at the edge, and turning over as it falls. */
+const TURN = /* glsl */`varying vec4 vK; varying float vW;
+  float fleck(float a, float b, float t){ float sd=fract(a*31.7+b*.37), w=mix(.5,2.6,fract(sd*17.))*(fract(sd*5.)>.5?1.:-1.); bool sliver=sd<.22;
+    float thin=sliver?mix(.13,.24,fract(sd*23.)):mix(.42,.92,fract(sd*9.))*(.32+.68*abs(cos(t*w+b*3.))); vK=vec4(b+t*w*.45,thin,sd*40.,(fract(sd*41.)-.5)*(sliver?.9:.5)); return sliver?2.1:1.25; }`;
+const TORN = /* glsl */`varying vec4 vK; varying float vW;
+  float torn(){ vec2 q=(gl_PointCoord-.5)*2.2; float c=cos(vK.x), s=sin(vK.x); q=mat2(c,-s,s,c)*q; q.y+=vK.w*(q.x*q.x-.3); q.y/=vK.y; float a=atan(q.y,q.x), e=.70+.15*sin(a*2.+vK.z)+.13*sin(a*3.-vK.z*1.7)+.09*sin(a*5.+vK.z*2.3)+.05*sin(a*9.+vK.z*3.1);
+    float r=length(q)/e, f=clamp(vW+.22,.3,1.); return smoothstep(1.+f*.5,1.-f,r)*(.72+.28*sin(q.x*5.+vK.z)*sin(q.y*4.-vK.z)); }`;
+
 /** Spores and fine droplets hanging in the air. They only show where the torch crosses them. */
 export function makeMotes(sun, count = 420) {
   const B = 5, pos = new Float32Array(count * 3), k = new Float32Array(count * 2);
@@ -24,14 +32,14 @@ export function makeMotes(sun, count = 420) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('k', new THREE.BufferAttribute(k, 2));
   const U = { time: { value: 0 }, eye: { value: new THREE.Vector3() }, lp: { value: new THREE.Vector3() }, ld: { value: new THREE.Vector3() }, lc: { value: new THREE.Color() }, li: { value: 0 }, px: { value: 600 }, sunTop: sun.top, sunHit: sun.hit };
   const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: U,
-    vertexShader: /* glsl */`attribute vec2 k; uniform float time, li, px; uniform vec3 eye, lp, ld, sunTop, sunHit; varying float vA, vS;
+    vertexShader: TURN + /* glsl */`attribute vec2 k; uniform float time, li, px; uniform vec3 eye, lp, ld, sunTop, sunHit; varying float vA, vS;
       void main(){ vec3 b=position+vec3(sin(time*.13+k.y)*.22+time*.018, sin(time*.21+k.y*2.)*.10-time*.012*(.4+k.x), cos(time*.11+k.y*1.7)*.22+time*.022);
         vec3 p=eye+mod(b-eye,${B}.)-${B / 2}; vec4 v=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*v; float z=max(-v.z,.05), r=mix(.0011,.0034,k.x*k.x);
-        float s=r*px/z, soft=1.+.35/z; gl_PointSize=clamp(s*soft,1.6,9.); float e=min(1.,s*s/(gl_PointSize*gl_PointSize)*3.);
+        float s=r*px/z, soft=1.+.35/z, big=fleck(k.x,k.y,time*.6); gl_PointSize=clamp(s*soft*big*1.3,2.,14.); vW=2.4/gl_PointSize; float e=min(1.,s*s*big*big/(gl_PointSize*gl_PointSize)*3.4);
         vec3 l=p-lp; float d2=dot(l,l), c=dot(l/sqrt(d2),ld); float edge=1.-smoothstep(1.7,2.45,distance(p,eye));
         vA=e*edge*smoothstep(.25,.6,z)*smoothstep(.80,.97,c)*li/(d2+.5)*.05*(.6+.4*sin(time*.7+k.y*3.));
         vec3 ab=sunHit-sunTop; float t=dot(p-sunTop,ab)/dot(ab,ab), sd=length(p-sunTop-ab*t); vS=t>0.&&t<1.05?e*edge*exp(-sd*sd/.06)*.9:0.; }`,
-    fragmentShader: /* glsl */`uniform vec3 lc; varying float vA, vS; void main(){ float r=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4((lc*vA+vec3(.8,.92,1.)*vS)*smoothstep(1.,.1,r),1.); }` });
+    fragmentShader: TORN + /* glsl */`uniform vec3 lc; varying float vA, vS; void main(){ gl_FragColor=vec4((lc*vA+vec3(.8,.92,1.)*vS)*torn(),1.); }` });
   const o = new THREE.Points(g, m); o.frustumCulled = false; o.U = U; return o;
 }
 
@@ -42,14 +50,14 @@ export function makeSift(start, hit, count = 2400) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('k', new THREE.BufferAttribute(k, 4));
   const U = { age: { value: 0 }, floorY: { value: start.y }, lp: { value: new THREE.Vector3() }, ld: { value: new THREE.Vector3() }, lc: { value: new THREE.Color() }, li: { value: 0 }, px: { value: 600 }, hit: { value: hit.clone() } };
   const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: U,
-    vertexShader: /* glsl */`attribute vec4 k; uniform float age, floorY, li, px; uniform vec3 lp, ld, hit; varying float vA, vS;
+    vertexShader: TURN + /* glsl */`attribute vec4 k; uniform float age, floorY, li, px; uniform vec3 lp, ld, hit; varying float vA, vS;
       void main(){ float sp=mix(mix(.09,.30,k.w*k.w),mix(.9,1.9,k.w),k.z), run=position.y+age*sp, turn=floor(run/${H}); vec3 p=position; p.y=floorY+${H}-mod(run,${H});
         p.xz+=vec2(sin(turn*12.9+k.y),cos(turn*7.7+k.y))*.35+vec2(sin(age*.7+k.y),cos(age*.55+k.y*2.))*.09*(1.-k.z)+vec2(sin(age*2.1+k.y*3.),cos(age*1.7+k.y))*.018*(1.-k.z);
-        vec4 v=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*v; float z=max(-v.z,.05), r=mix(.0016,.0062,pow(fract(k.x*7.3),2.2)), s=r*px/z, soft=1.+.30/z; gl_PointSize=clamp(s*soft*1.6,2.6,22.); float e=min(1.,s*s/(gl_PointSize*gl_PointSize)*6.);
+        vec4 v=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*v; float z=max(-v.z,.05), r=mix(.0016,.0062,pow(fract(k.x*7.3),2.2)), s=r*px/z, soft=1.+.12/z, big=fleck(k.x,k.y,age*(1.+k.z)); gl_PointSize=clamp(s*soft*big*1.9,2.6,34.); vW=2.4/gl_PointSize; float e=min(1.,s*s*big*big/(gl_PointSize*gl_PointSize)*6.);
         float alive=1.-smoothstep(-.06,.04,k.x-(.07+.93*exp(-max(0.,age-6.)/34.))); vec3 l=p-lp; float d2=dot(l,l), c=dot(l/sqrt(d2),ld);
         float lit=smoothstep(.80,.97,c)+.22*smoothstep(.2,.9,c); vA=alive*e*smoothstep(.22,.5,z)*lit*li/(d2+.9)*.42*(.65+.35*sin(age*1.3+k.y*3.));
         vS=alive*e*smoothstep(.22,.5,z)*.16*exp(-dot(p.xz-hit.xz,p.xz-hit.xz)/3.5); }`,
-    fragmentShader: /* glsl */`uniform vec3 lc; varying float vA, vS; void main(){ float r=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4((lc*vA+vec3(.75,.86,1.)*vS)*(exp(-r*r*3.2)-.04)*step(r,1.),1.); }` });
+    fragmentShader: TORN + /* glsl */`uniform vec3 lc; varying float vA, vS; void main(){ gl_FragColor=vec4((lc*vA+vec3(.75,.86,1.)*vS)*torn()*.5,1.); }` });
   const o = new THREE.Points(g, m); o.frustumCulled = false; o.U = U; return o;
 }
 

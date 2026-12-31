@@ -313,6 +313,51 @@ for n_,cut in(('CLid.005',-4.31),('CLid.007',-4.39)):
     if ed: bmesh.ops.holes_fill(bm,edges=ed)
     bm.to_mesh(o_.data); bm.free(); xs_=[(o_.matrix_world@v.co).x for v in o_.data.vertices]; splinters(((min(xs_)+max(xs_))/2,cut,13.09),(0,.7,-.25),6,(.08,.22)); print('LID broken',n_,len(o_.data.vertices))
 random.setstate(_st)
+# ---------- and here is what gave way: those boards, in pieces, where he came down among them
+def snapped(a,b,ends=(1,1),w=.098,th=.02,roll=0.): # a board from a to b. ends: 1 where it broke, 0 where it was sawn and nailed
+    a=Vector(a); b=Vector(b); d=b-a; L=d.length; d.normalize(); s=d.cross(Vector((0,0,1))).normalized(); u=s.cross(d); s,u=s*math.cos(roll)+u*math.sin(roll),u*math.cos(roll)-s*math.sin(roll)
+    m_=9; xs_=[-w+2*w*(j+(random.uniform(-.3,.3) if 0<j<m_-1 else 0))/(m_-1) for j in range(m_)]; sag=random.uniform(-.012,.012); warp=random.uniform(-.10,.10)
+    def edge(on): # wood parts along the grain: long teeth, uneven, and deeper to one side
+        if not on: return [random.uniform(-.004,.004) for _ in range(m_)]
+        g=random.uniform(-.10,.10); return [g*(x/w)+random.choice((-1,1))*random.uniform(.015,.075) for x in xs_]
+    e0,e1=edge(ends[0]),edge(ends[1]); K=9; vs=[]; uv_=[]
+    for i in range(K+1):
+        t_=i/K; k0,k1=max(0,1-t_*4),max(0,1-(1-t_)*4)
+        for j,x in enumerate(xs_):
+            y_=t_*L-e0[j]*k0+e1[j]*k1; thin=1-.45*(ends[0]*(k0>.99)+ends[1]*(k1>.99))*random.random(); z_=sag*math.sin(math.pi*t_)+warp*x*(t_-.5); c_=a+d*y_+s*x*(1+.012*math.sin(t_*9+j)); worn=.003*random.random()+(.004 if j in(0,m_-1) else 0)
+            for q in(1,-1): vs.append(c_+u*(z_+q*(th*thin-worn))); uv_.append((x,y_,q))
+    I=lambda i,j,q:(i*m_+j)*2+q; fs=[]
+    for i in range(K):
+        for j in range(m_-1): fs+=[(I(i,j,0),I(i,j+1,0),I(i+1,j+1,0),I(i+1,j,0)),(I(i,j,1),I(i+1,j,1),I(i+1,j+1,1),I(i,j+1,1))]
+        fs+=[(I(i,0,0),I(i+1,0,0),I(i+1,0,1),I(i,0,1)),(I(i,m_-1,0),I(i,m_-1,1),I(i+1,m_-1,1),I(i+1,m_-1,0))]
+    for j in range(m_-1): fs+=[(I(0,j,0),I(0,j,1),I(0,j+1,1),I(0,j+1,0)),(I(K,j,0),I(K,j+1,0),I(K,j+1,1),I(K,j,1))]
+    o=mesh('CBoard',vs,fs); m=o.data; ul=m.uv_layers.new(name='UVMap').data; ou,ov=random.random(),random.random()
+    for po in m.polygons:
+        for l in po.loop_indices: x,y_,q=uv_[m.loops[l].vertex_index]; g=(x+(.03 if q<0 else 0)+ou,y_+ov); ul[l].uv=(g[0]/.9,g[1]/.9)
+    m.materials.append(TI)
+    if m.polygons[0].normal.dot(u)<0: m.flip_normals()
+    for on,c_,v_ in((ends[0],a,-d),(ends[1],b,d)):
+        if on: splinters(c_+s*random.uniform(-.05,.05),v_+u*.12,4,(.05,.15))
+        else: # the nails it hung by, bent over
+            for k in(-.055,.05): n_=c_-v_*.05+s*k+u*th; sweep('CNail',circ(.0028,5),[n_-u*.01,n_+u*.022,n_+u*.034+s*.012],RU,.5)
+    return o
+def lie(x0,y0,x1,y1,**kw): # let go of it and it comes to rest on whatever stands highest
+    bpy.context.view_layer.update(); dg_=bpy.context.evaluated_depsgraph_get(); n_=Vector((y1-y0,x0-x1)).normalized()*.08; S_=[]
+    for t_ in np.linspace(.03,.97,16):
+        for k in(-1,0,1):
+            h=scn.ray_cast(dg_,Vector((x0+(x1-x0)*t_+n_.x*k,y0+(y1-y0)*t_+n_.y*k,.95)),Vector((0,0,-1)),distance=2.)
+            if h[0]: S_.append((t_,h[1].z))
+    best=min(((za+zb,za,zb) for za in np.linspace(-.1,.6,71) for zb in [max((h-za*(1-t_))/t_ for t_,h in S_)] if zb<.7 and zb>-.2),default=None)
+    _,za,zb=best; print('BOARD',(x0,y0),(x1,y1),'rests %.2f %.2f'%(za,zb)); snapped((x0,y0,za+.012),(x1,y1,zb+.012),roll=random.uniform(-.05,.05),**kw)
+def propped(x,y,s,top,out,dy,**kw): # one end on the ground, the other against the wall
+    bpy.context.view_layer.update(); dg_=bpy.context.evaluated_depsgraph_get(); h=scn.ray_cast(dg_,Vector((x,y+dy,top)),Vector((s,0,0)),distance=3.); w_=h[1].x-s*.05; x0=w_-s*out; g=scn.ray_cast(dg_,Vector((x0,y,.9)),Vector((0,0,-1)),distance=2.)[1].z; print('PROPPED',round(w_,2),round(g,2)); snapped((x0,y,g),(w_,y+dy,top),roll=random.uniform(-.2,.2),**kw)
+_st=random.getstate(); random.seed(21)
+lie(-.78,-1.35,.52,-.72,ends=(0,1)); lie(.62,-2.75,.42,-1.72); lie(-.72,-2.05,-.42,-1.55); lie(-.80,-3.05,.12,-3.22,ends=(1,0)); lie(.12,-1.62,.02,-1.12); lie(-.30,.05,.16,.38); lie(.46,-3.05,-.10,-2.78)
+propped(0.,-1.5,1,.86,.42,.35,ends=(1,0)); propped(0.,-2.6,-1,.62,.34,-.30)
+for _ in range(34): # chips and slivers thrown out round it
+    x,y_=random.gauss(-.1,.45),random.gauss(-2.,.85); h=scn.ray_cast(bpy.context.evaluated_depsgraph_get(),Vector((x,y_,.9)),Vector((0,0,-1)),distance=2.)
+    if h[0] and h[1].z<.3: a_=random.uniform(0,6.3); splinters(h[1]+Vector((0,0,.012)),(math.cos(a_),math.sin(a_),.03),1,(.05,.20))
+random.setstate(_st)
 # ---------- pieces
 def block(bx_,by_):
     # ---------- the block: the passage came down
