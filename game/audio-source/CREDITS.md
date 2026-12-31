@@ -31,6 +31,7 @@ Her howls (`howl_0` to `howl_4`) are layered from monster_wail.mp3 with `tools/c
 | Part | Original | By |
 |---|---|---|
 | The stalker's head (heavily resculpted) | Human Base Meshes v1.4.1, https://www.blender.org/download/demo-files/ (CC0) | Blender Studio |
+| Theo's body (dressed and rigged by `blender/scripts/theo.py`) | Human Base Meshes v1.4.1, https://www.blender.org/download/demo-files/ (CC0) | Blender Studio |
 | The floating sneaker (reduced, dirtied) | "MaterialsVariantsShoe", https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/MaterialsVariantsShoe, © 2021 Shopify, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) | Shopify |
 | The miners' plates and mugs (reshaped, repainted with `blender/scripts/ware.py`) | "Mug, glass, plate, knife", https://opengameart.org/content/mugglassplateknife, CC0 (only the plate and mug shapes; none of the file's images) | pasi |
 

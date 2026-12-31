@@ -5,7 +5,7 @@ import { rig } from './body.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
 /** Daylight that falls down the shaft. It is added to the rock directly, so it needs no extra light or shadow map. */
-export const sun = { top: { value: new THREE.Vector3() }, hit: { value: new THREE.Vector3() }, shade: { value: 0 } }; // shade: how much of it somebody at the top is standing in
+export const sun = { top: { value: new THREE.Vector3() }, hit: { value: new THREE.Vector3() }, shade: { value: 0 }, flare: { value: 0 } }; // shade: how much of it somebody at the top is standing in
 function daylit(m) {
   const c = m.clone(); c.name = m.name; c.customProgramCacheKey = () => 'daylit' + m.customProgramCacheKey();
   c.onBeforeCompile = (s) => {
@@ -31,9 +31,9 @@ export async function loadMine(renderer, onProgress) {
   const draco = new DRACOLoader().setDecoderPath(base + 'draco/');
   const gltf = await new GLTFLoader().setDRACOLoader(draco).loadAsync(base + 'assets/mine.glb',
     (e) => onProgress(Math.min(0.99, e.loaded / (e.total || 23.4e6))));
-  const root = gltf.scene, [restless, given, stalker, visage, trainer] = (await Promise.all([...['restless', 'gifts'].map((n) => new GLTFLoader().setDRACOLoader(draco).loadAsync(`${base}assets/${n}.glb`)), new GLTFLoader().setDRACOLoader(draco).loadAsync(base + 'assets/stalker.glb'), new GLTFLoader().loadAsync(base + 'assets/face.glb'), new GLTFLoader().loadAsync(base + 'assets/shoe.glb')])).map((g) => g.scene);
+  const root = gltf.scene, [restless, given, frock, stalker, visage, trainer, theo] = (await Promise.all([...['restless', 'gifts', 'gown'].map((n) => new GLTFLoader().setDRACOLoader(draco).loadAsync(`${base}assets/${n}.glb`)), new GLTFLoader().setDRACOLoader(draco).loadAsync(base + 'assets/stalker.glb'), new GLTFLoader().loadAsync(base + 'assets/face.glb'), new GLTFLoader().loadAsync(base + 'assets/shoe.glb'), new GLTFLoader().loadAsync(base + 'assets/theo.glb')])).map((g) => g.scene);
   root.updateMatrixWorld(true); const modules = shuffle(root);
-  draco.dispose();
+  draco.dispose(); root.userData.theo = theo;
   const solids = [];
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const chain = root.getObjectByName('Chain'), eyes = root.getObjectByName('StalkerEyes'), kibble = root.getObjectByName('Kibble');
@@ -90,7 +90,11 @@ export async function loadMine(renderer, onProgress) {
       if (!o.isMesh || (o.material !== looks.Skin && o.material !== looks.Hair)) return; const g = o.geometry, p = g.attributes.position, m = inv.clone().multiply(o.matrixWorld), keep = [], top = o.material === looks.Skin ? 1.60 : 1.74;
       const gone = (i) => { at.fromBufferAttribute(p, i).applyMatrix4(m); return Math.abs(at.x) < 0.17 && at.y > top && at.z < 0.30; };
       for (let i = 0; i < g.index.count; i += 3) { const k = [g.index.getX(i), g.index.getX(i + 1), g.index.getX(i + 2)]; if (!k.some(gone)) keep.push(...k); } g.setIndex(keep);
-    }); rig(caged, h); }
+    });
+    // the sculpted gown and feet give way to a body in separate pieces, with a skirt that hangs from it
+    const old = []; caged.traverse((o) => { if (!o.isMesh) return; if (o.material === looks.Shroud) old.push(o); if (o.material !== looks.Skin) return; const g = o.geometry, p = g.attributes.position, keep = []; for (let i = 0; i < g.index.count; i += 3) { const a = g.index.getX(i); if (p.getY(a) > 0.40) keep.push(a, g.index.getX(i + 1), g.index.getX(i + 2)); } g.setIndex(keep); }); for (const o of old) o.removeFromParent();
+    for (const o of [...frock.children]) { const skin = o.name.startsWith('Leg'); o.userData.part = o.name; o.userData.kind = skin ? 'Skin' : 'Shroud'; o.material = skin ? looks.Skin : looks.Shroud; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; caged.add(o); }
+    rig(caged, h); }
   const day = new Map(); root.traverse((o) => {
     if (!o.isMesh) return;
     if (o.material.name === 'Sky') { o.material = new THREE.MeshBasicMaterial({ color: new THREE.Color(5.2, 6.0, 6.6) }); o.castShadow = false; return; }

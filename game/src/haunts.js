@@ -97,7 +97,7 @@ export class Haunts {
       return;
     }
     h.t += dt; const T = 0.85, k = clamp(h.t / T, 0, 1), e = k * k * (3 - 2 * k), n = Math.floor(h.t / 0.19);
-    f.position.lerpVectors(RUN[0], RUN[1], e); f.position.y = map.sample(map.floor, f.position.x, f.position.z) - 0.06 + 0.035 * Math.abs(Math.sin(h.t * 16.5));
+    f.position.lerpVectors(RUN[0], RUN[1], e); f.position.y = map.sample(map.floor, f.position.x, f.position.z) + 0.02 * Math.abs(Math.sin(h.t * 16.5));
     f.rotation.y = lerp(-Math.PI / 2, -0.5, smoothstep(k, 0.75, 1)); this.eye.emissiveIntensity = 0;
     this.body.pose(h.t, { run: 1, crouch: 0.15, step: h.t * Math.PI / 0.19 });
     if (n !== h.n && k < 1) { h.n = n; sound?.bare(f.position, 0.9); }

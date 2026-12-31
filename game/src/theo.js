@@ -1,48 +1,64 @@
 import * as THREE from 'three';
 import { sun } from './world.js';
 
-const { smoothstep } = THREE.MathUtils, rnd = (a, b) => a + Math.random() * (b - a), V = (x, y) => new THREE.Vector2(x, y);
-// He stands at the broken ends of the boards and leans out over the hole, which runs from (0, 3.1) to (0.6, 4.35). Shoulders, then head; x and z in the mine
-const OFF = [V(2.4, 4.9), V(2.15, 4.75)], IN = [[V(0.30, 4.06), V(0.30, 3.81)], [V(0.21, 4.10), V(0.14, 3.86)], [V(0.40, 4.08), V(0.46, 3.84)], [V(0.31, 3.95), V(0.32, 3.70)], [V(0.36, 4.42), V(0.35, 4.17)]];
-const FIRST = [[0.15, [V(1.10, 4.62), V(0.84, 4.48)]], [1.5, IN[4]], [2.6, IN[0]], [5.2, IN[1]], [7.4, IN[3]]], PAY = [V(0.30, 4.08), V(0.30, 3.87)];
+const { smoothstep, lerp, clamp } = THREE.MathUtils, rnd = (a, b) => a + Math.random() * (b - a), V = (x, y, z) => new THREE.Vector3(x, y, z);
+const GROUND = 13.14, HOLE = V(0.30, GROUND, 4.62), FROM = V(3.4, GROUND, 5.35), UP = V(0, 1, 0), SKY = new THREE.Color(5.2, 6.0, 6.6), WALK = 1.25;
+export const GRIP = V(0.30, 13.34, 4.25); // where his hands work the rope, just above the hole
+const N = (t, s) => Math.sin(t + s) * 0.5 + Math.sin(t * 2.17 + s * 3.1) * 0.3 + Math.sin(t * 4.31 + s * 7.7) * 0.2;
+const a = V(), b = V(), c = V(), d = V(), q = new THREE.Quaternion(), p = new THREE.Quaternion();
 
-/** Theo, from thirteen metres below: only what he blots out of the sky, and of the daylight that reaches you. */
+/** Theo: a man in a coat who walks up, gets down on his knees at the hole, looks for you, and pulls you out. All of it against the sky. */
 export class Theo {
-  constructor(sky) {
-    this.U = { tP: { value: V(9, 9) }, tH: { value: V(9, 9) }, tL: { value: V(9, 9) }, tR: { value: V(9, 9) } }; this.p = OFF[0].clone(); this.h = OFF[1].clone(); this.at = OFF; this.v = V(0, 0); this.i = 0; this.next = 0; this.on = false; this.reach = 0; this.d = V(0, 0); this.s = V(0, 0); this.a = V(0, 0);
-    const m = sky.material; m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, this.U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSky;').replace('#include <project_vertex>', '#include <project_vertex>\nvSky = (modelMatrix * vec4(transformed, 1.)).xz;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec2 vSky; uniform vec2 tP, tH, tL, tR;
-        float cap(vec2 p, vec2 a, vec2 b, float r, float q) { vec2 u = b - a; float t = clamp(dot(p - a, u) / max(dot(u, u), 1e-5), 0., 1.); return length(p - a - u * t) - mix(r, q, t); }
-        float mix2(float a, float b, float k) { float h = clamp(.5 + .5 * (b - a) / k, 0., 1.); return mix(b, a, h) - k * h * (1. - h); }
-        float arm(vec2 p, vec2 sh, vec2 ha, vec2 out1) { vec2 el = mix(sh, ha, .48) + out1 * max(.10, .27 - .5 * length(ha - sh)); vec2 w = normalize(ha - el + 1e-4), c = vec2(-w.y, w.x); // an elbow, and a hand with its fingers and thumb
-          float d = min(cap(p, sh, el, .052, .040), cap(p, el, ha, .040, .026)); d = mix2(d, cap(p, ha, ha + w * .045, .034, .034), .02); for (int i = -1; i < 2; i++) d = min(d, cap(p, ha + w * .05 + c * .021 * float(i), ha + w * .125 + c * .030 * float(i), .011, .008)); return min(d, cap(p, ha, ha + w * .05 - c * .062, .013, .010)); }`).replace('#include <opaque_fragment>', `{ vec2 f = normalize(tH - tP + 1e-4), s = vec2(-f.y, f.x), q = vSky - tH, e = vec2(dot(q, s), dot(q, f)), b = vSky - tP; b = vec2(dot(b, s), dot(b, f));
-          float d = min(cap(b, vec2(0.), vec2(-.165, -.035), .075, .062), cap(b, vec2(0.), vec2(.165, -.035), .075, .062)); d = mix2(d, cap(b, vec2(0., -.10), vec2(0., -.60), .165, .14), .05); // shoulders that slope, and a back
-          d = mix2(d, cap(vSky, tP, tH - f * .04, .056, .046), .05); // neck
-          float skull = (length(vec2(e.x / .079, (e.y - .02) / .094)) - 1.) * .079 + smoothstep(0., .06, e.y) * (.0035 * sin(e.x * 95. + 1.) + .0025 * sin(e.x * 210.)), jaw = cap(e, vec2(0., -.01), vec2(0., -.075), .066, .040); float hd = mix2(skull, jaw, .025); hd = min(hd, min(length((e - vec2(.080, -.012)) * vec2(1.5, 1.)), length((e + vec2(.080, .012)) * vec2(1.5, 1.))) - .021); d = mix2(d, hd, .012); // crown away from him, chin towards him, ears
-          d = min(d, min(arm(vSky, tP - s * .185 - f * .03, tL, -s), arm(vSky, tP + s * .185 - f * .03, tR, s)));
-          outgoingLight *= mix(.004, 1., smoothstep(-.006, .008, d)); }\n#include <opaque_fragment>`);
-    }; m.customProgramCacheKey = () => 'theo'; m.needsUpdate = true;
+  constructor(fig, sky) {
+    this.fig = fig; this.B = {}; this.rest = {}; this.on = false; this.T = 0; this.k = 0; this.work = 0; this.reach = 0; this.look = V(0.3, 2, 3.4); this.gaze = this.look.clone(); this.next = 0; this.side = 0; this.tug = 0;
+    // the sky goes back where a sky belongs, with room for him in front of it
+    sky.geometry = new THREE.PlaneGeometry(60, 60).rotateX(Math.PI / 2); sky.position.set(0.3, 19, 4.2); sky.rotation.set(0, 0, 0); sky.scale.setScalar(1); sky.frustumCulled = false;
+    const m = this.m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }); m.onBeforeCompile = (s) => {
+      s.uniforms.tSky = { value: SKY }; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 tSky;').replace('#include <opaque_fragment>', `{
+        vec3 up = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz); float nv = abs(dot(normalize(normal), normalize(vViewPosition))), over = .5 + .5 * dot(normalize(normal), up);
+        outgoingLight += diffuseColor.rgb * tSky * (.04 + .45 * over * over * over); // open sky on his back and shoulders, a little thrown up from below
+        outgoingLight = mix(outgoingLight + tSky * .003, tSky, pow(1. - nv, 5.) * .12 * over); } // and a little of it on the nap of the cloth
+        #include <opaque_fragment>`); };
+    fig.traverse((o) => { if (o.isMesh) { o.material = m; o.frustumCulled = false; o.castShadow = o.receiveShadow = false; } if (o.isBone) this.B[o.name] = o; });
+    fig.position.set(0, 0, 0); fig.updateMatrixWorld(true); for (const n in this.B) { const o = this.B[n]; this.rest[n] = [o.position.clone(), o.quaternion.clone()]; }
+    this.face = V(0, 0, 1).applyQuaternion(this.B.Head.getWorldQuaternion(q).invert()); const span = (x, y) => this.B[x].getWorldPosition(a).distanceTo(this.B[y].getWorldPosition(b)); this.len = [span('UpL', 'ForeL'), span('ForeL', 'HandL')];
+    this.palm = {}; for (const s of ['L', 'R']) this.palm[s] = this.B['Hand' + s].getWorldPosition(V()).sub(this.B['Fore' + s].getWorldPosition(a)).normalize().applyQuaternion(this.B['Hand' + s].getWorldQuaternion(q).invert());
+    this.pos = FROM.clone(); fig.visible = false;
   }
-  /** state and t are the rescue's own. */
-  update(dt, state, t) {
-    const here = state === 'call' || state === 'rope' || state === 'climb'; if (here && !this.on) { this.on = true; this.i = 0; this.at = OFF; this.p.copy(OFF[0]); this.h.copy(OFF[1]); this.v.set(0, 0); }
-    if (!this.on) return; const work = state === 'rope' || state === 'climb';
-    if (!here) this.at = OFF; else if (work) this.at = PAY;
-    else if (this.i < FIRST.length) { if (t > FIRST[this.i][0]) { this.at = FIRST[this.i++][1]; this.next = t + rnd(2.2, 3.2); } }
-    else if (t > this.next) { let s; do s = IN[Math.random() * IN.length | 0]; while (s === this.at); this.at = s; this.next = t + rnd(1.8, 3.6); }
-    // he walks there, and his head follows, never quite still
-    const T = this.T = (this.T ?? 0) + dt, go = this.d.copy(this.at[0]).sub(this.p), far = go.length(), want = Math.min(1.25, far * 2.6); if (far > 1e-4) go.multiplyScalar(want / far); this.v.lerp(go, Math.min(1, dt * 5)); this.p.addScaledVector(this.v, dt);
-    const busy = Math.min(1, this.v.length()); this.a.copy(this.at[1]).sub(this.at[0]).add(this.p); this.a.x += 0.030 * Math.sin(T * 0.9) + 0.012 * Math.sin(T * 2.3); this.a.y += 0.025 * Math.sin(T * 0.63 + 1) + 0.010 * Math.sin(T * 1.9); this.h.lerp(this.a, Math.min(1, dt * (2.6 + 2 * busy)));
-    const f = this.d.copy(this.h).sub(this.p).normalize(), s = this.s.set(-f.y, f.x), step = Math.sin(T * 7) * 0.12 * busy, U = this.U; U.tP.value.copy(this.p).addScaledVector(s, 0.02 * Math.sin(T * 7) * busy); U.tH.value.copy(this.h);
-    // hands: swinging as he walks, on the boards when he leans out, one held out to you, and then one over the other on the rope
-    const up = this.at === IN[3] || this.at === IN[1] ? 1 : 0; this.reach += (up - this.reach) * Math.min(1, dt * 3); const pay = T * 3.2, wave = 0.05 * Math.sin(T * 6.5) * this.reach;
-    if (work) { this.work = Math.min(1, (this.work ?? 0) + dt * 1.4); } else this.work = 0; const w = this.work;
-    const lx = THREE.MathUtils.lerp(-0.29, -0.012, w), ly = THREE.MathUtils.lerp(-0.12 + step, 0.44 + 0.05 * Math.sin(pay), w), rx = THREE.MathUtils.lerp(0.29 - 0.10 * this.reach + wave, 0.012, w), ry = THREE.MathUtils.lerp(-0.10 - step + 0.50 * this.reach, 0.44 - 0.05 * Math.sin(pay), w);
-    U.tL.value.copy(this.p).addScaledVector(f, ly).addScaledVector(s, lx); U.tR.value.copy(this.p).addScaledVector(f, ry).addScaledVector(s, rx);
-    // and the light that falls down the hole goes with him
-    const near = Math.min(this.h.distanceTo(this.a.set(0.32, 4.08)) + 0.02, this.p.distanceTo(this.a) - 0.12), shade = 0.62 * (1 - smoothstep(near, 0.08, 0.62)); sun.shade.value += (shade - sun.shade.value) * Math.min(1, dt * 7);
-    if (!here && far < 0.1) { this.on = false; sun.shade.value = 0; for (const q in U) U[q].value.set(9, 9); }
+  /** Turns a joint about an axis given in the room. */
+  spin(o, Q) { o.parent.getWorldQuaternion(p); o.getWorldQuaternion(q); o.quaternion.copy(p.invert()).multiply(Q).multiply(q); o.updateMatrixWorld(true); }
+  bend(n, axis, angle) { this.spin(this.B[n], new THREE.Quaternion().setFromAxisAngle(axis, angle)); }
+  /** Points a limb so that what hangs from it lies along dir. */
+  point(n, child, dir) { const o = this.B[n]; o.getWorldPosition(a); this.B[child].getWorldPosition(b).sub(a).normalize(); this.spin(o, new THREE.Quaternion().setFromUnitVectors(b, c.copy(dir).normalize())); }
+  hand(s, at, pole, fingers) {
+    const S = this.B['Up' + s].getWorldPosition(V()), [u, f] = this.len, to = V().copy(at).sub(S), r = Math.min(to.length(), (u + f) * 0.985); to.normalize(); const x = (u * u - f * f + r * r) / (2 * r), h = Math.sqrt(Math.max(0, u * u - x * x)), out = V().copy(pole).addScaledVector(to, -pole.dot(to)).normalize(), E = S.clone().addScaledVector(to, x).addScaledVector(out, h), H = S.clone().addScaledVector(to, r);
+    this.point('Up' + s, 'Fore' + s, d.copy(E).sub(S)); this.point('Fore' + s, 'Hand' + s, d.copy(H).sub(E)); const o = this.B['Hand' + s]; o.getWorldQuaternion(q); this.spin(o, new THREE.Quaternion().setFromUnitVectors(a.copy(this.palm[s]).applyQuaternion(q), c.copy(fingers).normalize()));
+  }
+  /** state and t are the rescue's own; you is where you are looking up from; tug is how hard he is hauling, 0 to 1. */
+  update(dt, state, t, you, tug = 0) {
+    const here = state === 'call' || state === 'rope' || state === 'climb'; if (here && !this.on) { this.on = true; this.pos.copy(FROM); this.k = this.work = this.reach = 0; this.stride = 0; this.head = -Math.PI / 2; this.next = 0; }
+    this.fig.visible = this.on; if (!this.on) return; const T = this.T += dt, w = state === 'rope' || state === 'climb', B = this.B;
+    // on foot
+    const goal = here ? HOLE : FROM, up = this.k < 0.25, gap = Math.hypot(goal.x - this.pos.x, goal.z - this.pos.z), v = up && gap > 0.02 ? Math.min(WALK, gap * 3 + 0.1) : 0; if (v) { this.pos.x += (goal.x - this.pos.x) / gap * Math.min(gap, v * dt); this.pos.z += (goal.z - this.pos.z) / gap * Math.min(gap, v * dt); }
+    this.stride += v * dt * 4.4; const pace = clamp(v / WALK, 0, 1), face = here ? (gap > 0.7 ? -Math.PI / 2 : -Math.PI) : Math.PI / 2; this.head += Math.atan2(Math.sin(face - this.head), Math.cos(face - this.head)) * Math.min(1, dt * 4);
+    this.k = clamp(this.k + (here && gap < 0.12 ? dt / 1.1 : -dt / 0.9), 0, 1); const k = smoothstep(this.k, 0, 1); this.work += ((w && k > 0.8 ? 1 : 0) - this.work) * Math.min(1, dt * 3); this.tug += (tug - this.tug) * Math.min(1, dt * 9);
+    if (T > this.next) { this.next = T + rnd(1.1, 3); this.side = rnd(-1, 1); this.want = !w && Math.random() < 0.45 ? 1 : 0; this.stray = Math.random() < 0.3 ? V(rnd(-1.4, 1.4), rnd(3, 9), rnd(-1, 1)) : V(rnd(-0.3, 0.3), 0, rnd(-0.3, 0.3)); }
+    this.reach += ((this.want ?? 0) * k - this.reach) * Math.min(1, dt * 2.2); this.lean = (this.lean ?? 0) + (this.side - (this.lean ?? 0)) * Math.min(1, dt * 1.6);
+    // from the hips up: he breathes, shifts his weight, leans out to see, and rocks back on each pull
+    for (const n in this.rest) { B[n].position.copy(this.rest[n][0]); B[n].quaternion.copy(this.rest[n][1]); }
+    const F = V(Math.sin(this.head), 0, Math.cos(this.head)), R = V().crossVectors(UP, F), air = Math.sin(T * 1.9), haul = this.tug, low = 0.42 * k, bob = 0.022 * Math.abs(Math.sin(this.stride)) * pace; this.fig.position.copy(this.pos); this.fig.position.y += bob - low; this.fig.position.addScaledVector(F, -0.10 * haul).addScaledVector(R, 0.05 * this.lean * k); this.fig.rotation.set(0, this.head, 0); this.fig.updateMatrixWorld(true);
+    const out = k * (1.12 + 0.10 * this.reach - 0.10 * this.work + 0.05 * N(T * 0.7, 2)) - 0.30 * haul + 0.05 * pace;
+    this.bend('Pelvis', R, out * 0.50); this.bend('Pelvis', F, 0.06 * this.lean * k); this.bend('Spine', R, out * 0.28 + 0.012 * air); this.bend('Chest', R, out * 0.30 + 0.02 * air); this.bend('Chest', UP, 0.16 * this.lean * k * (1 - this.work) + 0.10 * Math.sin(this.stride) * pace + 0.09 * Math.sin(T * 3.1) * this.work * (1 - haul)); this.bend('Chest', F, 0.07 * this.lean * k);
+    for (const [s, x] of [['L', 1], ['R', -1]]) { const sw = Math.sin(this.stride + (x > 0 ? 0 : Math.PI)); // legs: a walk, then down onto his knees
+      this.point('Thigh' + s, 'Shin' + s, d.set(0, -1, 0).addScaledVector(F, 0.42 * sw * pace + 0.55 * k).addScaledVector(R, x * (0.04 + 0.20 * k))); this.point('Shin' + s, 'Foot' + s, d.set(0, -1 + 0.94 * k, 0).addScaledVector(F, -Math.max(0, -Math.cos(this.stride + (x > 0 ? 0 : Math.PI))) * 0.7 * pace - 1.0 * k).addScaledVector(R, x * 0.03)); }
+    // he looks for you
+    this.gaze.lerp(this.look.copy(you).add(this.stray ?? a.set(0, 0, 0)), Math.min(1, dt * 4)); const H = B.Head; H.getWorldPosition(a); const see = V().copy(this.gaze).sub(a).normalize(), ahead = V().copy(F).addScaledVector(UP, -0.25).normalize(); see.lerp(ahead, 1 - 0.80 * k).addScaledVector(F, 0.45 * k).normalize(); const Q = (s, n) => { H.getWorldQuaternion(q); const f = V().copy(this.face).applyQuaternion(q); this.spin(B[n], new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(f, see), s)); }; Q(0.35, 'Neck'); Q(0.9, 'Head'); this.bend('Head', see, 0.12 * this.lean + 0.05 * N(T * 0.9, 5));
+    // hands: swinging as he walks; then on the boards either side of the hole, one stretched down to you; then hand over hand on the rope
+    const ph = T * 3.1; for (const [s, x] of [['L', 1], ['R', -1]]) {
+      const S = B['Up' + s].getWorldPosition(V()), walk = V().copy(S).addScaledVector(UP, -0.50).addScaledVector(F, 0.10 - 0.20 * Math.sin(this.stride + (x > 0 ? 0 : Math.PI)) * pace).addScaledVector(R, 0.06 * x), edge = V(HOLE.x - 0.46 * x, GROUND + 0.06, 4.30 + (x > 0 ? 0.03 : -0.05)); const at = walk.lerp(edge, smoothstep(k, 0.35, 1));
+      if (x < 0) at.lerp(V(0.36, 13.02, 3.95).addScaledVector(R, 0.05 * N(T * 1.3, 4)), this.reach); const go = Math.sin(ph + (x > 0 ? 0 : Math.PI)); const line = V().copy(GRIP).addScaledVector(R, 0.035 * x); line.y += state === 'climb' ? (x > 0 ? 0.10 : -0.04) + 0.16 * haul : 0.11 * go; line.addScaledVector(F, -0.22 * haul + (state === 'climb' ? 0 : 0.05 * Math.cos(ph + (x > 0 ? 0 : Math.PI)))); at.lerp(line, this.work);
+      this.hand(s, at, d.copy(R).multiplyScalar(x).addScaledVector(UP, 0.25 * k).addScaledVector(F, -0.5).clone(), V(0, -1, 0).addScaledVector(F, 0.6 * k * (1 - this.work * 0.6)).addScaledVector(R, -0.5 * x * this.work)); }
+    // and the daylight that falls down the hole goes with him
+    sun.flare.value = 0.17 / Math.max(1, this.pos.distanceTo(you)); const shade = 0.5 * k; sun.shade.value += (shade - sun.shade.value) * Math.min(1, dt * 7); if (!here && gap < 0.1) { this.on = this.fig.visible = false; sun.shade.value = sun.flare.value = 0; }
   }
 }

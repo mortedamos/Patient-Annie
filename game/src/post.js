@@ -44,9 +44,9 @@ export class Camcorder {
       fragmentShader: /* glsl */`uniform sampler2D t; uniform vec2 px; varying vec2 vUv; void main(){ vec2 a=px*-1.5, b=px*.5; gl_FragColor=(texture2D(t,vUv+a)+texture2D(t,vUv+b)+texture2D(t,vUv+vec2(a.x,b.y))+texture2D(t,vUv+vec2(b.x,a.y)))*.25; }` });
     this.final = new THREE.ShaderMaterial({
       depthTest: false, depthWrite: false, vertexShader: quad,
-      uniforms: { tScene: { value: null }, tMist: { value: null }, texel: { value: new THREE.Vector2() }, mpx: { value: new THREE.Vector2() }, time: { value: 0 }, exposure: { value: 1 }, glitch: { value: 0 }, aspect: { value: 1.7 } },
+      uniforms: { tScene: { value: null }, tMist: { value: null }, texel: { value: new THREE.Vector2() }, mpx: { value: new THREE.Vector2() }, time: { value: 0 }, exposure: { value: 1 }, glitch: { value: 0 }, aspect: { value: 1.7 }, flare: { value: 0 } },
       fragmentShader: /* glsl */`
-        uniform sampler2D tScene, tMist; uniform vec2 texel, mpx; uniform float time, exposure, glitch, aspect; varying vec2 vUv;
+        uniform sampler2D tScene, tMist; uniform vec2 texel, mpx; uniform float time, exposure, glitch, aspect, flare; varying vec2 vUv;
         float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
         vec3 S(vec2 u){ vec4 m=texture2D(tMist,u+mpx*.5); return texture2D(tScene,u).rgb*m.a+m.rgb; }
         vec3 aces(vec3 x){ return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.); }
@@ -58,7 +58,9 @@ export class Camcorder {
           vec2 ca=c*r2*.010;
           vec3 col=vec3(S(u+ca).r,S(u).g,S(u-ca).b);
           vec3 blur=(S(u+texel*vec2(1.6,0.))+S(u-texel*vec2(1.6,0.)))*.5;
-          col=max(col+(col-blur)*.35,0.);
+          col=max(col+(col-blur)*.35*step(flare,0.),0.);
+          if(flare>0.){ // somebody against the sky: the lens lets it spill round him
+            vec3 sp=vec3(0.); float w=0., a0=h(gl_FragCoord.xy)*6.283; for(int i=0;i<28;i++){ float k=(float(i)+.5)/28., a=a0+float(i)*2.39996, g=exp(-2.6*k); vec3 q=S(u+vec2(cos(a)/aspect,sin(a))*sqrt(k)*flare); sp+=min(max(q-1.6,0.),4.)*g; w+=g; } col+=sp/w*.19; }
           col*=exposure*(1.-.62*smoothstep(.12,1.05,r2));
           col=aces(col*1.25); col=mix(col,col*col*(3.-2.*col),.35);
           col=pow(col,vec3(1./2.2));
@@ -89,7 +91,7 @@ export class Camcorder {
     m.invVP.value.multiplyMatrices(C.matrixWorld, C.projectionMatrixInverse); m.cam.value.setFromMatrixPosition(C.matrixWorld);
     m.lp.value.copy(lamp.position); m.ld.value.copy(lamp.target.position).sub(lamp.position).normalize(); m.lc.value.copy(lamp.color); m.li.value = lamp.intensity; m.time.value = time;
     this.pass(this.mist, this.mrt); this.soft.uniforms.t.value = this.mrt.texture; this.pass(this.soft, this.mrt2);
-    f.tScene.value = this.rt.texture; f.tMist.value = this.mrt2.texture; f.time.value = time % 600; f.exposure.value = exposure; f.glitch.value = glitch;
+    f.tScene.value = this.rt.texture; f.tMist.value = this.mrt2.texture; f.time.value = time % 600; f.exposure.value = exposure; f.glitch.value = glitch; f.flare.value = sun.flare.value * C.projectionMatrix.elements[5] * 0.5;
     this.pass(this.final, null);
   }
 }

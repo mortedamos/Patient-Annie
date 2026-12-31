@@ -1,19 +1,19 @@
 import * as THREE from 'three';
 import { decode } from './audio.js';
 import { makeRope } from './rope.js';
-import { Theo } from './theo.js';
+import { Theo, GRIP } from './theo.js';
 
 const { clamp, smoothstep, lerp } = THREE.MathUtils, rnd = (a, b) => a + Math.random() * (b - a);
 const TIME = 780, STAY = 90; // thirteen minutes after the fall someone looks in; they wait a minute and a half
 const LIGHT = 1.55; // metres round the spot where the daylight lands
-const TOP = 13.2, HANG = 0.95, LOWER = 8, UP = 13.5;
+const HANG = 0.95, LOWER = 8, UP = 13.5;
 
 /** The only way out. He will not come into the daylight; be standing in it when they call. idle -> call -> rope -> climb, or idle -> call -> gone. */
 export class Rescue {
   constructor(mine) {
-    this.state = 'idle'; this.theo = new Theo(mine.root.getObjectByName('Sky')); this.t = 0; this.next = 0; this.pace = rnd(6, 12); this.log = [];
-    const at = (n) => mine.root.getObjectByName(n).getWorldPosition(new THREE.Vector3()); this.hit = at('SunHit'); this.top = new THREE.Vector3(0.30, TOP, 3.64); this.q = new THREE.Vector3(); /* through the gap where the board has gone */ this.foot = new THREE.Vector3(-0.10, HANG, 3.52);
-    const hemp = new THREE.MeshStandardMaterial({ color: 0x8a7852, vertexColors: true, roughness: 0.95, emissive: 0x2a2822, emissiveIntensity: 0.5 }), pts = []; const L = this.top.clone().sub(this.foot);
+    this.state = 'idle'; this.theo = new Theo(mine.root.userData.theo, mine.root.getObjectByName('Sky')); this.t = 0; this.next = 0; this.pace = rnd(6, 12); this.log = [];
+    const at = (n) => mine.root.getObjectByName(n).getWorldPosition(new THREE.Vector3()); this.hit = at('SunHit'); this.top = GRIP.clone(); this.q = new THREE.Vector3(); /* through the gap where the board has gone */ this.foot = new THREE.Vector3(-0.10, HANG, 3.52);
+    const hemp = new THREE.MeshStandardMaterial({ color: 0x8a7852, vertexColors: true, roughness: 0.95, emissive: 0x2a2822, emissiveIntensity: 0.5 }), pts = []; const L = this.top.clone().sub(this.foot); hemp.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHigh;').replace('#include <project_vertex>', '#include <project_vertex>\nvHigh = (modelMatrix * vec4(transformed, 1.)).y;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHigh;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif (vHigh > ${(GRIP.y + 0.12).toFixed(3)}) discard;`); }; // what he has not paid out yet is behind him
     for (let i = 0; i <= 36; i++) { const k = i / 36; pts.push(new THREE.Vector3(L.x * k + 0.016 * Math.sin(i * 0.9), L.y * k, L.z * k + 0.016 * Math.cos(i * 1.3))); }
     this.rope = new THREE.Group(); this.rope.add(new THREE.Mesh(makeRope(pts), hemp)); this.rope.visible = false;
     this.eyes = mine.eyes.clone(); this.eyeMat = mine.eyeMat.clone(); this.eyes.traverse((o) => { if (o.isMesh) o.material = this.eyeMat; }); this.eyeMat.emissiveIntensity = 3.2; this.eyes.visible = false; this.white = document.getElementById('white');
@@ -31,7 +31,7 @@ export class Rescue {
   /** He has one word. The calls run from calmest to loudest, and `pool` says which suit the moment. Never the same one twice running. */
   shout(S, sound, pool, n = 1, gap = 2.4, g = 1) { if (!this.hello) return; let w = 0; for (; n--; w += gap * rnd(0.9, 1.15)) { let i; do i = pool[Math.random() * pool.length | 0]; while (i === this.last && pool.length > 1); this.last = i; (this.heard ??= []).push(i); this.say(this.hello[i], S, sound, g, w); } }
   update(dt, S, sound, ending, camera) {
-    this.t += dt; const t = this.t, inside = this.safe(S); S.safe = inside && !ending.held; this.clock = S.time; this.theo.update(dt, this.state, t);
+    this.t += dt; const t = this.t, inside = this.safe(S); S.safe = inside && !ending.held; this.clock = S.time; this.theo.update(dt, this.state, t, camera.position, this.state === 'climb' ? this.height()[1] : 0);
     if (ending.saved) return this.climb(S, sound, ending);
     if (ending.running) return;
     // he will not cross into it, but he does not go away either
