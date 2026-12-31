@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Patient Annie</title>
+<meta name="claude:search" content="A first-person found-footage horror game set in an abandoned mine, seen through a camcorder with a weak flashlight. Walk, crawl and wade through dark tunnels while something follows. Plays with keyboard and mouse or with touch controls on a phone.">
+<link rel="icon" href="data:,">
+  <script type="module" crossorigin src="./assets/index-BJar6-_f.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BLCMerf-.css">
+</head>
+<body>
+<canvas id="view" aria-label="Game view"></canvas>
+<div id="hud" hidden>
+  <div class="tl"><span id="dot"></span><span id="mode">REC</span></div>
+  <div class="tl" id="phint" hidden>Press P for phone</div>
+  <div class="tr"><span id="batt"><i></i></span></div>
+  <div class="bl" id="date"></div>
+  <div class="br" id="tc">00:00:00:00</div>
+</div>
+<div id="touch" hidden>
+  <div id="stick" aria-hidden="true"><i></i></div>
+  <button id="tpause" aria-label="Pause"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg></button>
+  <button id="tcrouch" aria-pressed="false"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg><span>Crouch</span></button>
+  <button id="tphone" type="button" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg><span>Phone</span></button>
+  <button id="tlight" aria-pressed="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.5h8l4-3v11l-4-3H3zM18.5 9l2.5-1.5M19 12h3M18.5 15l2.5 1.5"/></svg><span>Light</span></button>
+</div>
+<button id="prompt" type="button" hidden><kbd>E</kbd> Pick up the phone</button>
+<p id="note" role="status" hidden></p>
+<div id="phone" role="dialog" aria-label="The phone you found" hidden>
+  <div class="glass">
+    <div class="pbar"><span id="ptime"></span><span class="nos">No service</span><span class="low"><span id="ppct">4%</span><i></i></span></div>
+    <div id="pview"></div>
+    <canvas class="crack" aria-hidden="true"></canvas>
+  </div>
+  <button id="pshut" type="button">Put away</button>
+</div>
+<main id="menu" class="title">
+  <h1 class="logo"><img src="./assets/logo.webp" width="1524" height="200" alt="Patient Annie"></h1>
+  <p id="place">Can you solve the mystery of the mine?</p>
+  <p id="blurb">You came to film an abandoned silver mine near Leadville, and the ground let go. The way out is straight up, and out of reach.</p>
+  <button id="rec" disabled><span></span><b id="reclabel">Loading 0%</b></button>
+  <dl class="keys">
+    <div><dt>W A S D</dt><dd>Walk</dd></div>
+    <div><dt>Mouse</dt><dd>Look</dd></div>
+    <div><dt>Shift</dt><dd>Hurry</dd></div>
+    <div><dt>Ctrl or C</dt><dd>Crouch, tap again to stand</dd></div>
+    <div><dt>Low gaps</dt><dd>Walk in to crawl</dd></div>
+    <div><dt>F</dt><dd>Flashlight</dd></div>
+    <div class="found" hidden><dt>P</dt><dd>Phone</dd></div>
+    <div><dt>Esc</dt><dd>Pause</dd></div>
+  </dl>
+  <dl class="thumbs">
+    <div><dt>Left thumb</dt><dd>Walk</dd></div>
+    <div><dt>Push further</dt><dd>Hurry</dd></div>
+    <div><dt>Right thumb</dt><dd>Look</dd></div>
+    <div class="found" hidden><dt>Phone button</dt><dd>Look at the phone</dd></div>
+    <div><dt>Low gaps</dt><dd>Walk in to crawl</dd></div>
+  </dl>
+  <div class="row2">
+  <label>Picture quality
+    <select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
+  </label>
+  <button id="music" type="button" aria-pressed="false">Music off</button>
+  <button id="copen" type="button">Credits</button>
+  </div>
+  <p class="warn">Contains flickering light and darkness. Headphones recommended.</p>
+  <p id="sofar" hidden></p>
+  <p id="foot"><span>© 2026 ArxNWorks</span><span id="build"></span></p>
+</main>
+<section id="credits" role="dialog" aria-modal="true" aria-labelledby="ctitle" hidden>
+  <h2 id="ctitle">Credits</h2>
+  <p class="by"><strong>Created by Shawn Nicolen</strong><br>© ArxNWorks 2026</p>
+  <p>Patient Annie, its people and its history are invented. The mountains around it are real.</p>
+  <button id="cback" type="button">Back</button>
+  <h3>Music</h3>
+  <dl>
+    <div><dt>Title music</dt><dd>Made with <a href="https://suno.com" target="_blank" rel="noopener">Suno</a></dd></div>
+  </dl>
+  <h3>Sound recordings, from Freesound</h3>
+  <dl>
+    <div><dt>Breathing</dt><dd><a href="https://freesound.org/s/271045/" target="_blank" rel="noopener">Kodack</a>, <a href="https://freesound.org/s/554307/" target="_blank" rel="noopener">casiba842</a>, <a href="https://freesound.org/s/319103/" target="_blank" rel="noopener">AbuNijmeh</a></dd></div>
+    <div><dt>Cough</dt><dd><a href="https://freesound.org/s/336529/" target="_blank" rel="noopener">giddster</a></dd></div>
+    <div><dt>Voice</dt><dd><a href="https://freesound.org/s/192133/" target="_blank" rel="noopener">unfa</a></dd></div>
+    <div><dt>Howls</dt><dd><a href="https://freesound.org/s/585048/" target="_blank" rel="noopener">Lashim</a></dd></div>
+    <div><dt>Chains</dt><dd><a href="https://freesound.org/s/387240/" target="_blank" rel="noopener">nettimato</a>, <a href="https://freesound.org/s/733601/" target="_blank" rel="noopener">C_Sander</a>, <a href="https://freesound.org/s/108265/" target="_blank" rel="noopener">klakmart</a></dd></div>
+    <div><dt>Dripping water</dt><dd><a href="https://freesound.org/s/119938/" target="_blank" rel="noopener">ftpalad</a>, <a href="https://freesound.org/s/273870/" target="_blank" rel="noopener">beskhu</a>, <a href="https://freesound.org/s/177958/" target="_blank" rel="noopener">Sclolex</a></dd></div>
+    <div><dt>Footsteps in water</dt><dd><a href="https://freesound.org/s/369580/" target="_blank" rel="noopener">Adielees9</a>, <a href="https://freesound.org/s/342932/" target="_blank" rel="noopener">ryansitz</a></dd></div>
+    <div><dt>Animals</dt><dd><a href="https://freesound.org/s/634005/" target="_blank" rel="noopener">Soundburst</a>, <a href="https://freesound.org/s/233151/" target="_blank" rel="noopener">JarredGibb</a></dd></div>
+  </dl>
+  <h3>Photographs and maps</h3>
+  <dl>
+    <div><dt>Halfmoon Creek</dt><dd><a href="https://www.flickr.com/photos/indigoprime/2732224227/" target="_blank" rel="noopener">Valley</a>, <a href="https://www.flickr.com/photos/indigoprime/2732263171/" target="_blank" rel="noopener">cabin</a>, <a href="https://www.flickr.com/photos/indigoprime/2732274341/" target="_blank" rel="noopener">mine building</a> © <a href="https://www.flickr.com/photos/indigoprime/" target="_blank" rel="noopener">Nick Taylor</a>, <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, altered for this game</dd></div>
+    <div><dt>Hikers</dt><dd><a href="https://stocksnap.io/photo/woman-hiking-HOF3F4LINX" target="_blank" rel="noopener">Hiking Adventures</a>, <a href="https://stocksnap.io/photo/alaska-hiking-4W1BKQBQD0" target="_blank" rel="noopener">StockSnap</a></dd></div>
+    <div><dt>Friends</dt><dd><a href="https://unsplash.com/photos/WWAhC6r9n8U" target="_blank" rel="noopener">ben frost</a>, <a href="https://unsplash.com/photos/4C4oyeevbdg" target="_blank" rel="noopener">Kwami Fattah Al Sissi</a>, Unsplash</dd></div>
+    <div><dt>Mine gate</dt><dd><a href="https://commons.wikimedia.org/wiki/File:Bugger_(30600308804).jpg" target="_blank" rel="noopener">b3tarev3</a>, Wikimedia Commons</dd></div>
+    <div><dt>1889 Leadville map</dt><dd>U.S. Geological Survey</dd></div>
+  </dl>
+  <h3>Models and surfaces</h3>
+  <dl>
+    <div><dt>Running shoe</dt><dd><a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/MaterialsVariantsShoe" target="_blank" rel="noopener">MaterialsVariantsShoe</a>, sneaker model © 2021 Shopify, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, altered for this game</dd></div>
+    <div><dt>Figure and bones</dt><dd><a href="https://www.blender.org/download/demo-files/" target="_blank" rel="noopener">Human Base Meshes</a>, Blender Studio</dd></div>
+    <div><dt>Plates and mugs</dt><dd><a href="https://opengameart.org/content/mugglassplateknife" target="_blank" rel="noopener">pasi</a>, altered</dd></div>
+    <div><dt>Rock, wood and metal</dt><dd><a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a></dd></div>
+  </dl>
+  <h3>Tools</h3>
+  <dl>
+    <div><dt>Made with</dt><dd><a href="https://www.blender.org" target="_blank" rel="noopener">Blender</a>, <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a>, <a href="https://claude.com/claude-code" target="_blank" rel="noopener">Claude Code</a></dd></div>
+  </dl>
+</section>
+<div id="turn"><p>Turn your device sideways.</p><button id="upright">Play upright anyway</button></div>
+<div id="white" aria-hidden="true"></div>
+<section id="end" hidden>
+  <h2>End of tape</h2>
+  <p>Recorded: <span id="length"></span></p>
+  <p id="which"></p>
+  <p id="found">The camera was found at the foot of the shaft. The cage was empty.</p>
+  <p id="tally"></p>
+  <ol id="slots" aria-label="All endings"></ol>
+  <button id="again">Watch from the start</button>
+</section>
+</body>
+</html>
